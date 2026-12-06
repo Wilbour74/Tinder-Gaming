@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion | Tinder Gaming{% endblock %}
+
+{% block body %}
+    <section class="account-panel card border-0 shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <h1 class="h3 mb-4">Connexion</h1>
+            {% if error %}
+                <div class="alert alert-danger" role="alert">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+            {% endif %}
+            <form method="post" action="{{ path('login') }}">
+                <div class="mb-3">
+                    <label for="username" class="form-label">Nom d’utilisateur</label>
+                    <input type="text" id="username" name="_username" value="{{ last_username }}" autocomplete="username" required class="form-control">
+                </div>
+                <div class="mb-4">
+                    <label for="password" class="form-label">Mot de passe</label>
+                    <input type="password" id="password" name="_password" autocomplete="current-password" required class="form-control">
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Se connecter</button>
+            </form>
+            <p class="mt-4 mb-0 text-center"><a href="{{ path('app_user') }}">Créer un compte</a></p>
+        </div>
+    </section>
+{% endblock %}

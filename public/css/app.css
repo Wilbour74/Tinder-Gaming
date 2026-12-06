@@ -1,0 +1,49 @@
+body {
+    background: #f8f6f7;
+    color: #242025;
+}
+
+.navbar-brand,
+.navbar-nav .nav-link.active {
+    color: #9c214d;
+}
+
+.btn-primary {
+    --bs-btn-bg: #a12150;
+    --bs-btn-border-color: #a12150;
+    --bs-btn-hover-bg: #821940;
+    --bs-btn-hover-border-color: #821940;
+    --bs-btn-active-bg: #711436;
+    --bs-btn-active-border-color: #711436;
+    --bs-btn-focus-shadow-rgb: 161, 33, 80;
+}
+
+.discovery {
+    max-width: 40rem;
+    margin-inline: auto;
+}
+
+.discovery-photos {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(100%, 28rem);
+    gap: .5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+}
+
+.discovery-photos:has(> :only-child) {
+    grid-auto-columns: 100%;
+}
+
+.discovery-photos img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    scroll-snap-align: start;
+}
+
+.account-panel {
+    max-width: 27rem;
+    margin-inline: auto;
+}
