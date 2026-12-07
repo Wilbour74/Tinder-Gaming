@@ -31,7 +31,7 @@ class ProfileController extends AbstractController
 
         return $this->render('profile/profiles.html.twig', [
             'profile' => $profile,
-            'subscription' => $currentUser->getSubscription()->getPlan(),
+            'subscription' => $currentUser->getSubscription(),
             'remainingViews' => $limitReached ? 0 : $profileService->remainingViewsToday($currentUser),
             'limitReached' => $limitReached,
         ], new Response(status: $limitReached ? Response::HTTP_TOO_MANY_REQUESTS : Response::HTTP_OK));

@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
-use App\Entity\Subscription;
+use App\Entity\ProfileViewCounter;
 use App\Entity\User;
 use App\Entity\UserMatches;
 use App\Enum\AgeRange;
 use App\Exception\DailyProfileViewLimitReached;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use Psr\Cache\CacheItemPoolInterface;
@@ -34,36 +35,26 @@ final class ProfileService
             return null;
         }
 
-        $subscriptionId = $user->getSubscription()->getId();
-        $day = $this->profileViewDay()->format('Y-m-d');
-        $limit = $user->getSubscription()->getPlan()->dailyViewLimit();
+        $userId = $user->getId();
 
-        // Reserve the view before selecting a profile to serialize discoveries for this user.
-        $candidate = $this->entityManager->wrapInTransaction(function () use ($user, $ageRange, $subscriptionId, $day, $limit): User|null|false {
-            $reserved = $this->entityManager->createQuery(
-                'UPDATE App\Entity\Subscription viewer
-                 SET viewer.dailyProfileViews = CASE WHEN viewer.profileViewDay = :day THEN viewer.dailyProfileViews + 1 ELSE 1 END,
-                     viewer.profileViewDay = :day
-                 WHERE viewer.id = :id
-                   AND (viewer.profileViewDay IS NULL OR viewer.profileViewDay < :day
-                        OR (viewer.profileViewDay = :day AND viewer.dailyProfileViews < :limit))'
-            )
-                ->setParameter('day', $day)
-                ->setParameter('id', $subscriptionId)
-                ->setParameter('limit', $limit)
-                ->execute();
+        // Lock the viewer so simultaneous requests cannot spend the same remaining view.
+        $candidate = $this->entityManager->wrapInTransaction(function () use ($userId, $ageRange): User|null|false {
+            $viewer = $this->entityManager->find(User::class, $userId, LockMode::PESSIMISTIC_WRITE);
+            if (null === $viewer) {
+                return null;
+            }
 
-            if (0 === $reserved) {
+            $day = $this->profileViewDay()->format('Y-m-d');
+            $counter = $this->entityManager->find(ProfileViewCounter::class, $userId, LockMode::PESSIMISTIC_WRITE)
+                ?? new ProfileViewCounter($viewer);
+            if ($counter->viewsOn($day) >= $viewer->getSubscription()->getDailyViewLimit()) {
                 return false;
             }
 
-            $candidate = $this->selectAndMarkNextProfile($user, $ageRange);
-            if (null === $candidate) {
-                $this->entityManager->createQuery(
-                    'UPDATE App\Entity\Subscription viewer SET viewer.dailyProfileViews = viewer.dailyProfileViews - 1 WHERE viewer.id = :id'
-                )
-                    ->setParameter('id', $subscriptionId)
-                    ->execute();
+            $candidate = $this->selectAndMarkNextProfile($viewer, $ageRange);
+            if (null !== $candidate) {
+                $counter->recordView($day);
+                $this->entityManager->persist($counter);
             }
 
             return $candidate;
@@ -74,7 +65,8 @@ final class ProfileService
         }
 
         if (null !== $candidate) {
-            $this->remainingProfileViews->deleteItem($this->remainingViewsCacheKey($user->getSubscription(), $day));
+            $day = $this->profileViewDay()->format('Y-m-d');
+            $this->remainingProfileViews->deleteItem($this->remainingViewsCacheKey($user, $day));
         }
 
         return $candidate;
@@ -85,14 +77,14 @@ final class ProfileService
         $subscription = $user->getSubscription();
         $today = $this->profileViewDay();
         $day = $today->format('Y-m-d');
-        $item = $this->remainingProfileViews->getItem($this->remainingViewsCacheKey($subscription, $day));
+        $item = $this->remainingProfileViews->getItem($this->remainingViewsCacheKey($user, $day));
 
         if (!$item->isHit()) {
             $usedToday = $this->entityManager->createQuery(
-                'SELECT views.dailyProfileViews FROM App\Entity\Subscription views
-                 WHERE views.id = :id AND views.profileViewDay = :day'
+                'SELECT views.dailyProfileViews FROM App\Entity\ProfileViewCounter views
+                 WHERE IDENTITY(views.user) = :id AND views.profileViewDay = :day'
             )
-                ->setParameter('id', $subscription->getId())
+                ->setParameter('id', $user->getId())
                 ->setParameter('day', $day)
                 ->getSingleColumnResult();
 
@@ -104,7 +96,7 @@ final class ProfileService
             $this->remainingProfileViews->save($item);
         }
 
-        return max(0, $subscription->getPlan()->dailyViewLimit() - $item->get());
+        return max(0, $subscription->getDailyViewLimit() - $item->get());
     }
 
     private function profileViewDay(): \DateTimeImmutable
@@ -112,9 +104,9 @@ final class ProfileService
         return $this->clock->now()->setTimezone(new \DateTimeZone('Europe/Paris'))->setTime(0, 0);
     }
 
-    private function remainingViewsCacheKey(Subscription $subscription, string $day): string
+    private function remainingViewsCacheKey(User $user, string $day): string
     {
-        return sprintf('%d.%s', $subscription->getId(), $day);
+        return sprintf('user.%d.%s', $user->getId(), $day);
     }
 
     private function selectAndMarkNextProfile(User $user, AgeRange $ageRange): ?User

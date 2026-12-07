@@ -2,9 +2,11 @@
 
 namespace App\Tests\Command;
 
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\UserMatches;
 use App\Enum\AgeRange;
+use App\Enum\Subscription as Plan;
 use App\Services\ProfileService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -33,9 +35,12 @@ final class GenerateLikesCommandTest extends KernelTestCase
 
             $today = new \DateTimeImmutable('today');
             $passwordHasher = $container->get(UserPasswordHasherInterface::class);
+            $free = new Subscription(Plan::Free);
+            $entityManager->persist($free);
             $users = [];
             foreach (['recipient' => 25, 'already-liked' => 25, 'eligible' => 34, 'too-young' => 24, 'too-old' => 35] as $name => $age) {
                 $user = (new User($passwordHasher))->setUsername($name)->setPasswordHash('test');
+                $user->setSubscription($free);
                 $user->setAgePreference(AgeRange::TwentyFiveToThirtyFour);
                 $user->setBirthdate(\DateTime::createFromImmutable($today->modify(sprintf('-%d years', $age))));
                 $user->setDescription('Description de test');

@@ -1,12 +1,14 @@
 {% set activeRoute = app.request.attributes.get('_route') %}
-<nav class="navbar navbar-expand-sm bg-white border-bottom" aria-label="Navigation principale">
-    <div class="container">
-        <a class="navbar-brand fw-bold" href="{{ path('show_profiles') }}">Tinder Gaming</a>
+<nav class="navbar navbar-expand-sm site-nav" aria-label="Navigation principale">
+    <div class="site-shell nav-shell">
+        <a class="navbar-brand site-brand" href="{{ path('show_profiles') }}">
+            <span class="brand-mark" aria-hidden="true">♥</span> Tinder Gaming
+        </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation" aria-expanded="false" aria-label="Afficher le menu">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainNavigation">
-            <ul class="navbar-nav align-items-sm-center ms-auto gap-sm-2">
+            <ul class="navbar-nav align-items-sm-center ms-auto gap-sm-2 nav-links">
                 {% if is_granted('IS_AUTHENTICATED_FULLY') %}
                     <li class="nav-item">
                         <a class="nav-link{{ activeRoute == 'show_profiles' ? ' active' }}" href="{{ path('show_profiles') }}"{% if activeRoute == 'show_profiles' %} aria-current="page"{% endif %}>Découvrir</a>

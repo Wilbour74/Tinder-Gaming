@@ -2,11 +2,13 @@
 
 namespace App\Tests\Controller;
 
+use App\Entity\Subscription as SubscriptionOffer;
 use App\Entity\User;
 use App\Enum\AgeRange;
 use App\Enum\Subscription;
 use App\Exception\DailyProfileViewLimitReached;
 use App\Services\ProfileService;
+use App\Services\UserService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -17,6 +19,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class ProfileLikeTest extends WebTestCase
 {
+    private SubscriptionOffer $freeOffer;
     private ?string $previousServer = null;
     private ?string $previousEnv = null;
     private bool $databaseConfigured = false;
@@ -58,7 +61,7 @@ final class ProfileLikeTest extends WebTestCase
         $client->disableReboot();
         $container = self::getContainer();
         $entityManager = $container->get(EntityManagerInterface::class);
-        (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
+        $this->createSchema($entityManager);
 
         $passwordHasher = $container->get(UserPasswordHasherInterface::class);
         $viewer = $this->createUser($passwordHasher, 'Camille');
@@ -100,14 +103,14 @@ final class ProfileLikeTest extends WebTestCase
         $client->disableReboot();
         $container = self::getContainer();
         $entityManager = $container->get(EntityManagerInterface::class);
-        (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
+        $this->createSchema($entityManager);
 
         $passwordHasher = $container->get(UserPasswordHasherInterface::class);
         $viewer = $this->createUser($passwordHasher, 'Camille');
         $otherUser = $this->createUser($passwordHasher, 'Alex');
-        $entityManager->persist($viewer);
         $entityManager->persist($otherUser);
-        $entityManager->flush();
+        $container->get(UserService::class)->registerUser($viewer, 'mot-de-passe-de-test');
+        self::assertSame($this->freeOffer->getId(), $viewer->getSubscription()->getId());
 
         $client->request('GET', '/login');
         self::assertResponseIsSuccessful();
@@ -140,7 +143,7 @@ final class ProfileLikeTest extends WebTestCase
         $container->set('clock', $clock);
         $cache = $container->get('cache.remaining_profile_views');
         $entityManager = $container->get(EntityManagerInterface::class);
-        (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
+        $this->createSchema($entityManager);
 
         $passwordHasher = $container->get(UserPasswordHasherInterface::class);
         $viewer = $this->createUser($passwordHasher, 'Camille');
@@ -155,7 +158,9 @@ final class ProfileLikeTest extends WebTestCase
         $limit = Subscription::Free->dailyViewLimit();
         self::assertSelectorTextContains('#remaining-profile-views', "$limit / $limit");
         for ($index = 0; $index <= $limit + 1; ++$index) {
-            $entityManager->persist($this->createUser($passwordHasher, 'Profil '.$index));
+            $candidate = $this->createUser($passwordHasher, 'Profil '.$index);
+            $entityManager->persist($candidate);
+            $anotherViewer = $candidate;
         }
         $entityManager->flush();
 
@@ -166,7 +171,14 @@ final class ProfileLikeTest extends WebTestCase
             self::assertSelectorTextContains('#remaining-profile-views', ($limit - $index - 1)." / $limit");
         }
 
-        $key = sprintf('%d.%s', $viewer->getSubscription()->getId(), $clock->now()->format('Y-m-d'));
+        $client->loginUser($anotherViewer);
+        $client->request('GET', '/');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#remaining-profile-views', ($limit - 1)." / $limit");
+        $client->loginUser($viewer);
+
+        $container->get(ProfileService::class)->remainingViewsToday($viewer);
+        $key = sprintf('user.%d.%s', $viewer->getId(), $clock->now()->format('Y-m-d'));
         self::assertSame($limit, $cache->getItem($key)->get());
 
         $cachedViews = $cache->getItem($key);
@@ -208,9 +220,19 @@ final class ProfileLikeTest extends WebTestCase
         self::assertSelectorExists('#profile-like-form');
     }
 
+    private function createSchema(EntityManagerInterface $entityManager): void
+    {
+        (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
+        $this->freeOffer = new SubscriptionOffer(Subscription::Free);
+        $entityManager->persist($this->freeOffer);
+        $entityManager->persist(new SubscriptionOffer(Subscription::Premium));
+        $entityManager->flush();
+    }
+
     private function createUser(UserPasswordHasherInterface $passwordHasher, string $username): User
     {
         $user = (new User($passwordHasher))->setUsername($username)->setPasswordHash('test');
+        $user->setSubscription($this->freeOffer);
         $user->setDescription('Description de test');
         $user->setBirthdate(new \DateTime('30 years ago'));
         $user->setGender('femme');

@@ -13,22 +13,16 @@ class Subscription
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\OneToOne(inversedBy: 'subscription')]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    private User $user;
+    #[ORM\Column(length: 7, unique: true, enumType: SubscriptionPlan::class)]
+    private SubscriptionPlan $plan;
 
-    #[ORM\Column(length: 7, enumType: SubscriptionPlan::class, options: ['default' => 'free'])]
-    private SubscriptionPlan $plan = SubscriptionPlan::Free;
+    #[ORM\Column]
+    private int $dailyViewLimit;
 
-    #[ORM\Column(length: 10, nullable: true)]
-    private ?string $profileViewDay = null;
-
-    #[ORM\Column(options: ['default' => 0])]
-    private int $dailyProfileViews = 0;
-
-    public function __construct(User $user)
+    public function __construct(SubscriptionPlan $plan)
     {
-        $this->user = $user;
+        $this->plan = $plan;
+        $this->dailyViewLimit = $plan->dailyViewLimit();
     }
 
     public function getId(): ?int
@@ -41,8 +35,8 @@ class Subscription
         return $this->plan;
     }
 
-    public function setPlan(SubscriptionPlan $plan): void
+    public function getDailyViewLimit(): int
     {
-        $this->plan = $plan;
+        return $this->dailyViewLimit;
     }
 }

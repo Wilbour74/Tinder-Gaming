@@ -2,7 +2,8 @@
 
 namespace App\Command;
 
-use App\Enum\Subscription;
+use App\Entity\Subscription;
+use App\Enum\Subscription as Plan;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\Argument;
@@ -26,8 +27,8 @@ final class SetSubscriptionCommand
         #[Argument(description: 'Abonnement à attribuer (free, premium, extra, hard).')]
         string $plan,
     ): int {
-        $subscription = Subscription::tryFrom($plan);
-        if (null === $subscription) {
+        $requestedPlan = Plan::tryFrom($plan);
+        if (null === $requestedPlan) {
             $io->error('Choisissez free, premium, extra ou hard.');
 
             return Command::INVALID;
@@ -40,9 +41,16 @@ final class SetSubscriptionCommand
             return Command::FAILURE;
         }
 
-        $user->getSubscription()->setPlan($subscription);
+        $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['plan' => $requestedPlan]);
+        if (null === $subscription) {
+            $io->error('Cette formule est absente du catalogue.');
+
+            return Command::FAILURE;
+        }
+
+        $user->setSubscription($subscription);
         $this->entityManager->flush();
-        $io->success(sprintf('Abonnement %s attribué à %s.', $subscription->value, $user->getUsername()));
+        $io->success(sprintf('Abonnement %s attribué à %s.', $requestedPlan->value, $user->getUsername()));
 
         return Command::SUCCESS;
     }

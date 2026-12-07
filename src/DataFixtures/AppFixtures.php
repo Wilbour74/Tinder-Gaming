@@ -3,10 +3,12 @@
 namespace App\DataFixtures;
 
 use App\Entity\Photo;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\AgeRange;
 use App\Enum\Gender;
 use App\Enum\GenderPreference;
+use App\Enum\Subscription as Plan;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 use Faker\Factory;
@@ -29,8 +31,17 @@ class AppFixtures extends Fixture
             throw new RuntimeException(sprintf('Unable to create the upload directory "%s".', $uploadDirectory));
         }
 
+        $subscriptions = $manager->getRepository(Subscription::class);
+        $plans = [];
+        foreach (Plan::cases() as $plan) {
+            $subscription = $subscriptions->findOneBy(['plan' => $plan]) ?? new Subscription($plan);
+            $manager->persist($subscription);
+            $plans[$plan->value] = $subscription;
+        }
+
         for ($userIndex = 1; $userIndex <= 500; ++$userIndex) {
             $user = new User($this->passwordHasher);
+            $user->setSubscription($plans[Plan::Free->value]);
             $user->setUsername($faker->unique()->userName());
             $user->setPassword('password');
             $user->setRoles(['ROLE_USER']);

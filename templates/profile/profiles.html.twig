@@ -8,68 +8,110 @@
 
 {% block body %}
     <section class="discovery" aria-labelledby="discovery-title">
-        <header class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
-            <h1 class="h3 mb-0" id="discovery-title">Découvrir</h1>
-            <p class="small text-body-secondary mb-0">
-                Abonnement {{ subscription.value|capitalize }} · <span id="remaining-profile-views">{{ remainingViews }} / {{ subscription.dailyViewLimit }} vues restantes aujourd’hui</span>
-            </p>
+        <header class="page-heading">
+            <h1 id="discovery-title">Découvrir</h1>
+            <p>Les profils sélectionnés selon tes préférences.</p>
         </header>
 
         {% for message in app.flashes('match') %}
             <div class="alert alert-success" role="status">{{ message }}</div>
         {% endfor %}
 
-        {% if profile %}
-            <article class="card border-0 shadow-sm overflow-hidden">
-                {% if profile.photos is not empty %}
-                    <div class="discovery-photos" tabindex="0" role="group" aria-label="Photos de {{ profile.username }}">
-                        {% for photo in profile.photos %}
-                            <img src="{{ asset(photo.path starts with 'uploads/' ? photo.path : 'uploads/profiles/' ~ photo.path) }}"
-                                 alt="Photo {{ loop.index }} de {{ profile.username }}">
-                        {% endfor %}
+        <div class="discovery-layout">
+            {% if profile %}
+                <article class="surface profile-card" aria-labelledby="profile-name">
+                    <div class="profile-visual">
+                        {% if profile.photos is not empty %}
+                            <div id="profile-gallery" class="carousel slide" aria-label="Photos de {{ profile.username }}">
+                                {% if profile.photos|length > 1 %}
+                                    <div class="carousel-indicators">
+                                        {% for photo in profile.photos %}
+                                            <button type="button" data-bs-target="#profile-gallery" data-bs-slide-to="{{ loop.index0 }}"
+                                                    class="{{ loop.first ? 'active' }}" {% if loop.first %}aria-current="true"{% endif %}
+                                                    aria-label="Afficher la photo {{ loop.index }}"></button>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <div class="carousel-inner">
+                                    {% for photo in profile.photos %}
+                                        <div class="carousel-item{{ loop.first ? ' active' }}">
+                                            <img src="{{ asset(photo.path starts with 'uploads/' ? photo.path : 'uploads/profiles/' ~ photo.path) }}"
+                                                 alt="Photo {{ loop.index }} de {{ profile.username }}"
+                                                 {% if not loop.first %}loading="lazy"{% endif %}>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                {% if profile.photos|length > 1 %}
+                                    <button class="carousel-control-prev" type="button" data-bs-target="#profile-gallery" data-bs-slide="prev">
+                                        <span aria-hidden="true">‹</span><span class="visually-hidden">Photo précédente</span>
+                                    </button>
+                                    <button class="carousel-control-next" type="button" data-bs-target="#profile-gallery" data-bs-slide="next">
+                                        <span aria-hidden="true">›</span><span class="visually-hidden">Photo suivante</span>
+                                    </button>
+                                {% endif %}
+                            </div>
+                        {% else %}
+                            <div class="profile-placeholder" aria-hidden="true">{{ profile.username|slice(0, 1)|upper }}</div>
+                        {% endif %}
                     </div>
-                {% endif %}
-                <div class="card-body p-4">
-                    <h2 class="h4 mb-1">
-                        {{ profile.username }}{% if profile.age is not null %}<span class="fw-normal text-body-secondary">, {{ profile.age }} ans</span>{% endif %}
-                    </h2>
-                    <p class="small text-body-secondary mb-3">{{ profile.seriousRelationship ? 'Recherche une relation sérieuse' : 'Pas de recherche de relation sérieuse' }}</p>
-                    <p class="mb-4">{{ profile.description }}</p>
-
-                    <form method="post" action="{{ path('like_profile', {id: profile.id}) }}" id="profile-like-form">
-                        <input type="hidden" name="_token" value="{{ csrf_token('like-profile-' ~ profile.id) }}">
-                        <div class="d-flex flex-wrap gap-2">
-                            <button type="submit" class="btn btn-primary flex-fill">J’aime</button>
-                            <a href="{{ path('show_profiles') }}" class="btn btn-outline-secondary flex-fill">Passer</a>
+                    <div class="profile-details">
+                        <div class="profile-identity">
+                            <h2 id="profile-name">{{ profile.username }}{% if profile.age is not null %}<span>, {{ profile.age }} ans</span>{% endif %}</h2>
+                            <p class="intent-label">{{ profile.seriousRelationship ? 'Relation sérieuse' : 'Pas de recherche de relation sérieuse' }}</p>
                         </div>
-                        <p class="text-danger mt-2 mb-0" id="profile-like-error" role="alert" hidden></p>
-                    </form>
-                </div>
-            </article>
+                        <p class="profile-description">{{ profile.description }}</p>
+                        <form method="post" action="{{ path('like_profile', {id: profile.id}) }}" id="profile-like-form">
+                            <input type="hidden" name="_token" value="{{ csrf_token('like-profile-' ~ profile.id) }}">
+                            <div class="profile-actions">
+                                <a href="{{ path('show_profiles') }}" class="btn btn-outline-secondary"><span aria-hidden="true">×</span> Passer</a>
+                                <button type="submit" class="btn btn-primary"><span aria-hidden="true">♥</span> J’aime</button>
+                            </div>
+                            <p class="text-danger mt-2 mb-0" id="profile-like-error" role="alert" hidden></p>
+                        </form>
+                    </div>
+                </article>
 
-            <div class="modal fade" id="profile-match-modal" tabindex="-1" aria-labelledby="profile-match-title" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h2 class="modal-title fs-5" id="profile-match-title">Nouveau match</h2>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-                        </div>
-                        <div class="modal-body" id="profile-match-message"></div>
-                        <div class="modal-footer">
+                <div class="modal fade" id="profile-match-modal" tabindex="-1" aria-labelledby="profile-match-title" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content surface match-panel">
+                            <button type="button" class="btn-close match-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                            <span class="brand-mark match-mark" aria-hidden="true">♥</span>
+                            <h2 id="profile-match-title">Nouveau match</h2>
+                            <p id="profile-match-message"></p>
                             <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Profil suivant</button>
                         </div>
                     </div>
                 </div>
-            </div>
-        {% elseif limitReached %}
-            <p class="alert alert-warning mb-0" role="status">Vous avez atteint votre limite de {{ subscription.dailyViewLimit }} vues aujourd’hui. De nouveaux profils seront accessibles à partir de minuit.</p>
-        {% else %}
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4">
-                    <p class="mb-3">Aucun autre profil ne correspond à votre sélection.</p>
-                    <a href="{{ path('app_user_edit', {id: app.user.id}) }}" class="btn btn-outline-secondary">Modifier mes préférences</a>
+            {% elseif limitReached %}
+                <div class="surface discovery-empty" role="status">
+                    <span class="state-mark" aria-hidden="true">◷</span>
+                    <h2>À demain !</h2>
+                    <p>Vous avez atteint votre limite de {{ subscription.dailyViewLimit }} vues aujourd’hui. De nouveaux profils seront accessibles à partir de minuit.</p>
                 </div>
-            </div>
-        {% endif %}
+            {% else %}
+                <div class="surface discovery-empty">
+                    <span class="state-mark" aria-hidden="true">♡</span>
+                    <h2>Plus de profils à découvrir</h2>
+                    <p>Aucun autre profil ne correspond à votre sélection.</p>
+                    <a href="{{ path('app_user_edit', {id: app.user.id}) }}#preferences" class="btn btn-outline-secondary">Modifier mes préférences</a>
+                </div>
+            {% endif %}
+
+            <aside class="discovery-aside" aria-label="Quota et préférences">
+                <section class="surface sidebar-panel quota-panel" aria-labelledby="quota-title">
+                    <div class="panel-heading">
+                        <h2 id="quota-title">Vues du jour</h2>
+                        <span class="plan-label">Abonnement {{ subscription.plan.value|capitalize }}</span>
+                    </div>
+                    <p id="remaining-profile-views"><strong>{{ remainingViews }} / {{ subscription.dailyViewLimit }}</strong><br> vues restantes aujourd’hui</p>
+                    <progress value="{{ remainingViews }}" max="{{ subscription.dailyViewLimit }}" aria-label="Vues restantes aujourd’hui"></progress>
+                    <p class="quota-reset">Réinitialisation à minuit, heure de Paris.</p>
+                </section>
+                <section class="surface sidebar-panel preferences-panel" aria-labelledby="preferences-title">
+                    <h2 id="preferences-title">Préférences</h2>
+                    <a href="{{ path('app_user_edit', {id: app.user.id}) }}#preferences">Modifier mes préférences <span aria-hidden="true">↗</span></a>
+                </section>
+            </aside>
+        </div>
     </section>
 {% endblock %}

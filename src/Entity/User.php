@@ -20,7 +20,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function __construct(private UserPasswordHasherInterface $passwordHasher)
     {
         $this->photos = new ArrayCollection();
-        $this->subscription = new Subscription($this);
     }
 
     #[ORM\Id]
@@ -28,7 +27,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\OneToOne(mappedBy: 'user', cascade: ['persist'])]
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'id_subscription', nullable: false)]
     private Subscription $subscription;
 
     #[ORM\Column(length: 180)]
@@ -85,6 +85,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getSubscription(): Subscription
     {
         return $this->subscription;
+    }
+
+    public function setSubscription(Subscription $subscription): void
+    {
+        $this->subscription = $subscription;
     }
 
     public function getUsername(): ?string
