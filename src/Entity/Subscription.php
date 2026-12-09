@@ -2,7 +2,6 @@
 
 namespace App\Entity;
 
-use App\Enum\Subscription as SubscriptionPlan;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -13,16 +12,14 @@ class Subscription
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(length: 7, unique: true, enumType: SubscriptionPlan::class)]
-    private SubscriptionPlan $plan;
-
-    #[ORM\Column]
-    private int $dailyViewLimit;
-
-    public function __construct(SubscriptionPlan $plan)
-    {
-        $this->plan = $plan;
-        $this->dailyViewLimit = $plan->dailyViewLimit();
+    public function __construct(
+        #[ORM\Column(length: 7, unique: true)]
+        private string $plan,
+        #[ORM\Column]
+        private int $dailyViewLimit,
+        #[ORM\Column]
+        private int $priceInCents,
+    ) {
     }
 
     public function getId(): ?int
@@ -30,7 +27,7 @@ class Subscription
         return $this->id;
     }
 
-    public function getPlan(): SubscriptionPlan
+    public function getPlan(): string
     {
         return $this->plan;
     }
@@ -38,5 +35,10 @@ class Subscription
     public function getDailyViewLimit(): int
     {
         return $this->dailyViewLimit;
+    }
+
+    public function getPriceInCents(): int
+    {
+        return $this->priceInCents;
     }
 }

@@ -18,4 +18,14 @@ enum Subscription: string
             self::Hard => 100,
         };
     }
+
+    public function priceInCents(): int
+    {
+        return match ($this) {
+            self::Free => 0,
+            self::Premium => 500,
+            self::Extra => 1000,
+            self::Hard => 1500,
+        };
+    }
 }

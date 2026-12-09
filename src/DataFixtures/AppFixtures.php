@@ -8,7 +8,8 @@ use App\Entity\User;
 use App\Enum\AgeRange;
 use App\Enum\Gender;
 use App\Enum\GenderPreference;
-use App\Enum\Subscription as Plan;
+use App\Enum\Passion;
+use App\Enum\Subscription as SeedPlan;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 use Faker\Factory;
@@ -32,21 +33,23 @@ class AppFixtures extends Fixture
         }
 
         $subscriptions = $manager->getRepository(Subscription::class);
-        $plans = [];
-        foreach (Plan::cases() as $plan) {
-            $subscription = $subscriptions->findOneBy(['plan' => $plan]) ?? new Subscription($plan);
+        $offers = [];
+        foreach (SeedPlan::cases() as $plan) {
+            $subscription = $subscriptions->findOneBy(['plan' => $plan->value])
+                ?? new Subscription($plan->value, $plan->dailyViewLimit(), $plan->priceInCents());
             $manager->persist($subscription);
-            $plans[$plan->value] = $subscription;
+            $offers[$plan->value] = $subscription;
         }
 
         for ($userIndex = 1; $userIndex <= 500; ++$userIndex) {
             $user = new User($this->passwordHasher);
-            $user->setSubscription($plans[Plan::Free->value]);
+            $user->setSubscription($offers[SeedPlan::Free->value]);
             $user->setUsername($faker->unique()->userName());
             $user->setPassword('password');
             $user->setRoles(['ROLE_USER']);
             $user->setDescription($faker->text(200));
             $user->setSeriousRelationship($faker->boolean());
+            $user->setPassions($faker->randomElements(Passion::cases(), $faker->numberBetween(1, 3)));
             $user->setBirthdate($faker->dateTimeBetween('-50 years', '-18 years'));
             $user->setGender($faker->randomElement(Gender::cases())->value);
             $user->setPreferences($faker->randomElements(

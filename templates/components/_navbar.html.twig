@@ -16,6 +16,9 @@
                     <li class="nav-item">
                         <a class="nav-link{{ activeRoute == 'app_user_edit' ? ' active' }}" href="{{ path('app_user_edit', {id: app.user.id}) }}"{% if activeRoute == 'app_user_edit' %} aria-current="page"{% endif %}>Mon profil</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link{{ activeRoute == 'subscription_plans' ? ' active' }}" href="{{ path('subscription_plans') }}"{% if activeRoute == 'subscription_plans' %} aria-current="page"{% endif %}>Abonnements</a>
+                    </li>
                     <li class="nav-item"><a class="nav-link" href="{{ path('logout') }}">Déconnexion</a></li>
                 {% else %}
                     <li class="nav-item">

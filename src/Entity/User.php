@@ -4,6 +4,7 @@ namespace App\Entity;
 
 use App\Repository\UserRepository;
 use App\Enum\AgeRange;
+use App\Enum\Passion;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -20,6 +21,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function __construct(private UserPasswordHasherInterface $passwordHasher)
     {
         $this->photos = new ArrayCollection();
+        $this->userPassions = new ArrayCollection();
     }
 
     #[ORM\Id]
@@ -41,7 +43,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column]
     #[Assert\Type(type:"bool", message: 'Le champ relation sérieuse doit être un booléen.')]
-    private bool $seriousRelationship;
+    private bool $seriousRelationship = false;
 
     #[ORM\Column(type:"date"), ]
     #[Assert\NotBlank(message: 'La date de naissance ne peut pas être vide.')]
@@ -53,6 +55,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column]
     private array $preferences = [];
+
+    /** @var Collection<int, UserPassion> */
+    #[ORM\OneToMany(targetEntity: UserPassion::class, mappedBy: 'user', cascade: ['persist'], orphanRemoval: true)]
+    private Collection $userPassions;
 
     #[ORM\Column(length: 5, enumType: AgeRange::class)]
     #[Assert\NotNull(message: 'Veuillez choisir une tranche d’âge.')]
@@ -222,6 +228,30 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setAgePreference(?AgeRange $agePreference): void
     {
         $this->agePreference = $agePreference;
+    }
+
+    /** @return list<Passion> */
+    public function getPassions(): array
+    {
+        return array_values($this->userPassions->map(static fn (UserPassion $link): Passion => $link->getPassion())->toArray());
+    }
+
+    /** @param list<Passion> $passions */
+    public function setPassions(array $passions): void
+    {
+        foreach ($this->userPassions as $link) {
+            if (!in_array($link->getPassion(), $passions, true)) {
+                $this->userPassions->removeElement($link);
+            }
+        }
+
+        $existing = $this->getPassions();
+        foreach ($passions as $passion) {
+            if (!in_array($passion, $existing, true)) {
+                $this->userPassions->add(new UserPassion($this, $passion));
+                $existing[] = $passion;
+            }
+        }
     }
 
     public function getPreferences()

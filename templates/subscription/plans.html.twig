@@ -1,0 +1,38 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Abonnements | Tinder Gaming{% endblock %}
+
+{% block body %}
+    <header class="page-heading">
+        <h1>Abonnements</h1>
+        <p>Ton abonnement actuel est <strong>{{ currentPlan|capitalize }}</strong>.</p>
+    </header>
+
+    {% for kind, variant in {'subscription_error': 'danger', 'subscription_info': 'info'} %}
+        {% for message in app.flashes(kind) %}
+            <p class="alert alert-{{ variant }}" role="status">{{ message }}</p>
+        {% endfor %}
+    {% endfor %}
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+        {% for plan in plans %}
+            <div class="col">
+                <article class="surface sidebar-panel h-100 d-flex flex-column align-items-start">
+                    <h2>{{ plan.plan|capitalize }}</h2>
+                    <p class="fs-3 fw-bold mt-2 mb-1">{{ (plan.priceInCents / 100)|number_format(2, ',', ' ') }} €</p>
+                    <p class="text-body-secondary mb-2">{{ plan.dailyViewLimit }} vues de profil par jour</p>
+                    {% if plan.plan == currentPlan %}
+                        <span class="plan-label mt-auto">Formule actuelle</span>
+                    {% elseif currentPlan == 'free' and plan.priceInCents > 0 %}
+                        <form class="mt-auto" method="post" action="{{ path('stripe_checkout', {plan: plan.plan}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('subscribe_' ~ plan.plan) }}">
+                            <button type="submit" class="btn btn-primary" aria-label="Souscrire à {{ plan.plan|capitalize }}">Souscrire</button>
+                        </form>
+                    {% endif %}
+                </article>
+            </div>
+        {% else %}
+            <p>Aucune formule disponible.</p>
+        {% endfor %}
+    </div>
+{% endblock %}

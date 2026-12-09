@@ -60,6 +60,13 @@
                             <p class="intent-label">{{ profile.seriousRelationship ? 'Relation sérieuse' : 'Pas de recherche de relation sérieuse' }}</p>
                         </div>
                         <p class="profile-description">{{ profile.description }}</p>
+                        {% if profile.passions is not empty %}
+                            <ul class="list-unstyled d-flex flex-wrap gap-2 mb-3" aria-label="Passions">
+                                {% for passion in profile.passions %}
+                                    <li class="plan-label">{{ passion.label }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
                         <form method="post" action="{{ path('like_profile', {id: profile.id}) }}" id="profile-like-form">
                             <input type="hidden" name="_token" value="{{ csrf_token('like-profile-' ~ profile.id) }}">
                             <div class="profile-actions">
@@ -101,7 +108,7 @@
                 <section class="surface sidebar-panel quota-panel" aria-labelledby="quota-title">
                     <div class="panel-heading">
                         <h2 id="quota-title">Vues du jour</h2>
-                        <span class="plan-label">Abonnement {{ subscription.plan.value|capitalize }}</span>
+                        <span class="plan-label">Abonnement {{ subscription.plan|capitalize }}</span>
                     </div>
                     <p id="remaining-profile-views"><strong>{{ remainingViews }} / {{ subscription.dailyViewLimit }}</strong><br> vues restantes aujourd’hui</p>
                     <progress value="{{ remainingViews }}" max="{{ subscription.dailyViewLimit }}" aria-label="Vues restantes aujourd’hui"></progress>

@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Entity\ProfileViewCounter;
 use App\Entity\User;
 use App\Entity\UserMatches;
+use App\Entity\UserPassion;
 use App\Enum\AgeRange;
+use App\Enum\Passion;
 use App\Exception\DailyProfileViewLimitReached;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,36 +39,40 @@ final class ProfileService
 
         $userId = $user->getId();
 
-        // Lock the viewer so simultaneous requests cannot spend the same remaining view.
-        $candidate = $this->entityManager->wrapInTransaction(function () use ($userId, $ageRange): User|null|false {
+        [$candidate, $today, $viewsUsed] = $this->entityManager->wrapInTransaction(function () use ($userId, $ageRange): array {
+            // Le verrou évite que deux requêtes consomment la dernière vue en même temps.
             $viewer = $this->entityManager->find(User::class, $userId, LockMode::PESSIMISTIC_WRITE);
-            if (null === $viewer) {
-                return null;
+            $today = $this->profileViewDay();
+            if ($viewer === null) {
+                return [null, $today, 0];
             }
 
-            $day = $this->profileViewDay()->format('Y-m-d');
+            $day = $today->format('Y-m-d');
             $counter = $this->entityManager->find(ProfileViewCounter::class, $userId, LockMode::PESSIMISTIC_WRITE)
                 ?? new ProfileViewCounter($viewer);
-            if ($counter->viewsOn($day) >= $viewer->getSubscription()->getDailyViewLimit()) {
-                return false;
+            $savedViews = $counter->viewsOn($day);
+            $cachedViews = $this->viewsUsed($viewer, $today, $savedViews);
+            if (max($cachedViews, $savedViews) >= $viewer->getSubscription()->getDailyViewLimit()) {
+                return [false, $today, $savedViews];
             }
 
             $candidate = $this->selectAndMarkNextProfile($viewer, $ageRange);
-            if (null !== $candidate) {
+            if ($candidate !== null) {
                 $counter->recordView($day);
                 $this->entityManager->persist($counter);
             }
 
-            return $candidate;
+            return [$candidate, $today, $counter->viewsOn($day)];
         });
 
-        if (false === $candidate) {
+        if ($candidate === false) {
             throw new DailyProfileViewLimitReached();
         }
 
-        if (null !== $candidate) {
-            $day = $this->profileViewDay()->format('Y-m-d');
-            $this->remainingProfileViews->deleteItem($this->remainingViewsCacheKey($user, $day));
+        if ($candidate !== null) {
+            $item = $this->remainingProfileViews->getItem($this->remainingViewsCacheKey($user, $today->format('Y-m-d')));
+            $item->set(max($viewsUsed, (int) $item->get()))->expiresAt($today->modify('+1 day'));
+            $this->remainingProfileViews->save($item);
         }
 
         return $candidate;
@@ -74,29 +80,34 @@ final class ProfileService
 
     public function remainingViewsToday(User $user): int
     {
-        $subscription = $user->getSubscription();
-        $today = $this->profileViewDay();
+        $used = $this->viewsUsed($user, $this->profileViewDay());
+
+        return max(0, $user->getSubscription()->getDailyViewLimit() - $used);
+    }
+
+    private function viewsUsed(User $user, \DateTimeImmutable $today, ?int $savedViews = null): int
+    {
         $day = $today->format('Y-m-d');
         $item = $this->remainingProfileViews->getItem($this->remainingViewsCacheKey($user, $day));
+        if ($item->isHit()) {
+            return (int) $item->get();
+        }
 
-        if (!$item->isHit()) {
-            $usedToday = $this->entityManager->createQuery(
+        if ($savedViews === null) {
+            $result = $this->entityManager->createQuery(
                 'SELECT views.dailyProfileViews FROM App\Entity\ProfileViewCounter views
                  WHERE IDENTITY(views.user) = :id AND views.profileViewDay = :day'
             )
                 ->setParameter('id', $user->getId())
                 ->setParameter('day', $day)
                 ->getSingleColumnResult();
-
-            // Bound the lifetime of a display value if a concurrent read overlaps a committed view.
-            $item->set((int) ($usedToday[0] ?? 0))->expiresAt(min(
-                $today->modify('+1 day'),
-                $this->clock->now()->modify('+30 seconds'),
-            ));
-            $this->remainingProfileViews->save($item);
+            $savedViews = (int) ($result[0] ?? 0);
         }
 
-        return max(0, $subscription->getDailyViewLimit() - $item->get());
+        $item->set($savedViews)->expiresAt($today->modify('+1 day'));
+        $this->remainingProfileViews->save($item);
+
+        return $savedViews;
     }
 
     private function profileViewDay(): \DateTimeImmutable
@@ -141,27 +152,13 @@ final class ProfileService
         }
 
         $likedUserIds = $this->findIncomingLikeIds($user);
-        $priorityCandidates = [];
-        $otherCandidates = [];
-
-        foreach ($candidates as $candidate) {
-            if (!$candidate instanceof User) {
-                continue;
-            }
-
-            if (isset($likedUserIds[$candidate->getId()])) {
-                $priorityCandidates[] = $candidate;
-            } else {
-                $otherCandidates[] = $candidate;
-            }
-        }
-
-        shuffle($priorityCandidates);
-        shuffle($otherCandidates);
-        $candidate = $priorityCandidates[0] ?? $otherCandidates[0] ?? null;
-        if (!$candidate instanceof User) {
-            return null;
-        }
+        $passionScores = $this->commonPassionScores($user, $candidates);
+        shuffle($candidates);
+        usort($candidates, static fn (User $first, User $second): int =>
+            [isset($likedUserIds[$second->getId()]), $passionScores[$second->getId()] ?? 0]
+            <=> [isset($likedUserIds[$first->getId()]), $passionScores[$first->getId()] ?? 0]
+        );
+        $candidate = $candidates[0];
 
         $viewedMatch = $this->findMatchBetween($user, $candidate);
         if ($viewedMatch === null) {
@@ -172,6 +169,30 @@ final class ProfileService
         $this->markProfileSeen($viewedMatch, $user);
         $this->entityManager->persist($viewedMatch);
         return $candidate;
+    }
+
+    /** @param list<User> $candidates
+     * @return array<int, int>
+     */
+    private function commonPassionScores(User $user, array $candidates): array
+    {
+        $passions = $user->getPassions();
+        if ($passions === []) {
+            return [];
+        }
+
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(link.user) AS candidateId', 'COUNT(link.passion) AS shared')
+            ->from(UserPassion::class, 'link')
+            ->where('IDENTITY(link.user) IN (:candidates)')
+            ->andWhere('link.passion IN (:passions)')
+            ->groupBy('link.user')
+            ->setParameter('candidates', array_map(static fn (User $candidate): int => $candidate->getId(), $candidates))
+            ->setParameter('passions', array_map(static fn (Passion $passion): string => $passion->value, $passions))
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'shared', 'candidateId');
     }
 
     public function generateIncomingLikes(User $user, AgeRange $ageRange, int $percentage): int

@@ -6,7 +6,6 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\UserMatches;
 use App\Enum\AgeRange;
-use App\Enum\Subscription as Plan;
 use App\Services\ProfileService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -35,7 +34,7 @@ final class GenerateLikesCommandTest extends KernelTestCase
 
             $today = new \DateTimeImmutable('today');
             $passwordHasher = $container->get(UserPasswordHasherInterface::class);
-            $free = new Subscription(Plan::Free);
+            $free = new Subscription('free', 10, 0);
             $entityManager->persist($free);
             $users = [];
             foreach (['recipient' => 25, 'already-liked' => 25, 'eligible' => 34, 'too-young' => 24, 'too-old' => 35] as $name => $age) {

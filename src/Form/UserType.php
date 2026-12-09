@@ -6,6 +6,7 @@ use App\Entity\User;
 use App\Enum\AgeRange;
 use App\Enum\Gender;
 use App\Enum\GenderPreference;
+use App\Enum\Passion;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -26,10 +27,19 @@ class UserType extends AbstractType
             ->add('description', TextareaType::class, [
                 'attr' => ['rows' => 5],
             ])
-            ->add('seriousRelationship', CheckboxType::class)
+            ->add('seriousRelationship', CheckboxType::class, ['required' => false])
+            ->add('passions', EnumType::class, [
+                'class' => Passion::class,
+                'choice_label' => static fn (Passion $passion): string => $passion->label(),
+                'label' => 'Mes passions',
+                'multiple' => true,
+                'expanded' => true,
+                'required' => false,
+                'by_reference' => false,
+            ])
             ->add('password', PasswordType::class, [
                 'mapped' => false,
-                'required' => 'create' === $options['state'],
+                'required' => $options['state'] === 'create',
             ])
             ->add('gender', ChoiceType::class, [
                 'choices' => [
@@ -62,7 +72,7 @@ class UserType extends AbstractType
                 'required' => true,
             ]);
 
-        if ('create' === $options['state']) {
+        if ($options['state'] === 'create') {
             $builder->add('birthdate', DateType::class);
         }
     }
