@@ -2,24 +2,25 @@
 
 namespace App\Tests\Controller;
 
-use App\Entity\Subscription as SubscriptionOffer;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\AgeRange;
-use App\Enum\Subscription;
-use App\Exception\DailyProfileViewLimitReached;
+use App\Enum\Passion;
 use App\Services\ProfileService;
 use App\Services\UserService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Adapter\TraceableAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class ProfileLikeTest extends WebTestCase
 {
-    private SubscriptionOffer $freeOffer;
+    private Subscription $freeOffer;
     private ?string $previousServer = null;
     private ?string $previousEnv = null;
     private bool $databaseConfigured = false;
@@ -129,11 +130,50 @@ final class ProfileLikeTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('nav [aria-current="page"]', 'Mon profil');
 
+        $plans = $client->clickLink('Abonnements');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('nav [aria-current="page"]', 'Abonnements');
+        self::assertSame(['Free', 'Premium', 'Extra', 'Hard'], $plans->filter('main article h2')->each(static fn ($heading): string => $heading->text()));
+        self::assertSelectorTextContains('main article .plan-label', 'Formule actuelle');
+        self::assertSelectorTextContains('main', '15,00 €');
+        self::assertSelectorTextContains('main', '100 vues de profil par jour');
+
         $client->request('GET', '/user/edit/'.$otherUser->getId());
         self::assertResponseStatusCodeSame(403);
     }
 
-    public function testDailyQuotaSurvivesCacheClearAndResetsAtParisMidnight(): void
+    public function testDiscoveryPrioritizesSharedPassions(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $container = self::getContainer();
+        $entityManager = $container->get(EntityManagerInterface::class);
+        $this->createSchema($entityManager);
+        $passwordHasher = $container->get(UserPasswordHasherInterface::class);
+
+        $viewer = $this->createUser($passwordHasher, 'Camille');
+        $viewer->setPassions([Passion::Sport, Passion::Music]);
+        $music = $this->createUser($passwordHasher, 'Alex');
+        $music->setPassions([Passion::Music]);
+        $sport = $this->createUser($passwordHasher, 'Charlie');
+        $sport->setPassions([Passion::Sport]);
+        $entityManager->persist($viewer);
+        $entityManager->persist($music);
+        $entityManager->persist($sport);
+        $entityManager->flush();
+
+        $container->get(ProfileService::class)->likeUser($sport, $viewer);
+        $viewer->setPassions([Passion::Music]);
+        $entityManager->flush();
+        $client->loginUser($viewer);
+        $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#profile-name', 'Alex');
+        self::assertSelectorTextContains('[aria-label="Passions"]', 'Musique');
+    }
+
+    public function testDailyQuotaStartsAtLoginAndResetsAtParisMidnight(): void
     {
         $client = self::createClient();
         $client->disableReboot();
@@ -141,22 +181,28 @@ final class ProfileLikeTest extends WebTestCase
         $timezone = new \DateTimeZone('Europe/Paris');
         $clock = new MockClock(new \DateTimeImmutable('tomorrow 23:59:59', $timezone));
         $container->set('clock', $clock);
-        $cache = $container->get('cache.remaining_profile_views');
+        $cache = new TraceableAdapter(new FilesystemAdapter('profile-quota-'.bin2hex(random_bytes(6))));
+        $container->set('cache.remaining_profile_views', $cache);
         $entityManager = $container->get(EntityManagerInterface::class);
         $this->createSchema($entityManager);
 
         $passwordHasher = $container->get(UserPasswordHasherInterface::class);
         $viewer = $this->createUser($passwordHasher, 'Camille');
+        $viewer->setPassword('mot-de-passe-de-test');
         $entityManager->persist($viewer);
         $entityManager->flush();
-        $client->loginUser($viewer);
+        $client->request('POST', '/login', ['_username' => 'Camille', '_password' => 'mot-de-passe-de-test']);
+        self::assertResponseRedirects('/');
+        $key = sprintf('remaining.user.%d.%s', $viewer->getId(), $clock->now()->format('Y-m-d'));
+        self::assertSame(['limit' => 10, 'remaining' => 10], $cache->getItem($key)->get());
 
         $client->request('GET', '/');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('main', 'Aucun autre profil');
 
-        $limit = Subscription::Free->dailyViewLimit();
+        $limit = $this->freeOffer->getDailyViewLimit();
         self::assertSelectorTextContains('#remaining-profile-views', "$limit / $limit");
+        $this->freeOffer = $entityManager->find(Subscription::class, $this->freeOffer->getId());
         for ($index = 0; $index <= $limit + 1; ++$index) {
             $candidate = $this->createUser($passwordHasher, 'Profil '.$index);
             $entityManager->persist($candidate);
@@ -177,26 +223,12 @@ final class ProfileLikeTest extends WebTestCase
         self::assertSelectorTextContains('#remaining-profile-views', ($limit - 1)." / $limit");
         $client->loginUser($viewer);
 
-        $container->get(ProfileService::class)->remainingViewsToday($viewer);
-        $key = sprintf('user.%d.%s', $viewer->getId(), $clock->now()->format('Y-m-d'));
-        self::assertSame($limit, $cache->getItem($key)->get());
-
-        $cachedViews = $cache->getItem($key);
-        $cache->save($cachedViews->set(0));
-        try {
-            $container->get(ProfileService::class)->findNextUserInPreferred($viewer);
-            self::fail('Le quota doit être appliqué même si le cache contient un compteur périmé.');
-        } catch (DailyProfileViewLimitReached) {
-            self::assertSame(0, $cache->getItem($key)->get());
-        }
+        self::assertSame(['limit' => 10, 'remaining' => 0], $cache->getItem($key)->get());
 
         $client->request('GET', '/');
         self::assertResponseStatusCodeSame(429);
         self::assertSelectorTextContains('[role="status"]', 'limite de '.$limit.' vues');
         self::assertSelectorTextContains('#remaining-profile-views', "0 / $limit");
-        $cache->clear();
-        $client->request('GET', '/');
-        self::assertResponseStatusCodeSame(429);
 
         $application = new Application(self::$kernel);
         $command = new CommandTester($application->find('app:subscription:set'));
@@ -218,14 +250,19 @@ final class ProfileLikeTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#remaining-profile-views', ($limit - 1)." / $limit");
         self::assertSelectorExists('#profile-like-form');
+        $cache->clear();
+        self::assertSame($limit, $container->get(ProfileService::class)->remainingViewsToday($viewer));
+        $cache->clear();
     }
 
     private function createSchema(EntityManagerInterface $entityManager): void
     {
         (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
-        $this->freeOffer = new SubscriptionOffer(Subscription::Free);
+        $this->freeOffer = new Subscription('free', 10, 0);
         $entityManager->persist($this->freeOffer);
-        $entityManager->persist(new SubscriptionOffer(Subscription::Premium));
+        $entityManager->persist(new Subscription('premium', 25, 500));
+        $entityManager->persist(new Subscription('extra', 50, 1000));
+        $entityManager->persist(new Subscription('hard', 100, 1500));
         $entityManager->flush();
     }
 

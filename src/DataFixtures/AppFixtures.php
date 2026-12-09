@@ -15,11 +15,13 @@ use Doctrine\Persistence\ObjectManager;
 use Faker\Factory;
 use RuntimeException;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class AppFixtures extends Fixture
 {
     public function __construct(
         private UserPasswordHasherInterface $passwordHasher,
+        private HttpClientInterface $httpClient,
     ) {
     }
 
@@ -41,6 +43,7 @@ class AppFixtures extends Fixture
             $offers[$plan->value] = $subscription;
         }
 
+        $portraitIndexes = ['men' => 0, 'women' => 0];
         for ($userIndex = 1; $userIndex <= 500; ++$userIndex) {
             $user = new User($this->passwordHasher);
             $user->setSubscription($offers[SeedPlan::Free->value]);
@@ -51,7 +54,8 @@ class AppFixtures extends Fixture
             $user->setSeriousRelationship($faker->boolean());
             $user->setPassions($faker->randomElements(Passion::cases(), $faker->numberBetween(1, 3)));
             $user->setBirthdate($faker->dateTimeBetween('-50 years', '-18 years'));
-            $user->setGender($faker->randomElement(Gender::cases())->value);
+            $gender = $faker->randomElement(Gender::cases());
+            $user->setGender($gender->value);
             $user->setPreferences($faker->randomElements(
                 array_map(static fn (GenderPreference $preference): string => $preference->value, GenderPreference::cases()),
                 $faker->numberBetween(1, count(GenderPreference::cases())),
@@ -59,35 +63,36 @@ class AppFixtures extends Fixture
             $user->setAgePreference($faker->randomElement(AgeRange::cases()));
             $manager->persist($user);
 
-            for ($photoIndex = 1; $photoIndex <= 2; ++$photoIndex) {
-                $photoUserIndex = (($userIndex - 1) % 100) + 1;
-                $fileName = sprintf('user-%s-photo-%s.jpg', $photoUserIndex, $photoIndex);
-                $path = $uploadDirectory . '/' . $fileName;
-                if (!is_file($path)) {
-                    $url = sprintf('https://picsum.photos/seed/%s-%s/640/480', $photoUserIndex, $photoIndex);
-                    $image = file_get_contents($url, false, stream_context_create([
-                        'http' => [
-                            'timeout' => 20,
-                            'user_agent' => 'Tinder-Gaming fixture photo downloader',
-                        ],
-                    ]));
-
-                    if (false === $image) {
-                        throw new RuntimeException(sprintf('Unable to download fixture photo from "%s".', $url));
-                    }
-
-                    if (false === file_put_contents($path, $image)) {
-                        throw new RuntimeException(sprintf('Unable to write photo file "%s".', $path));
-                    }
-                }
-
-                $photo = new Photo();
-                $photo->setPath('uploads/profiles/' . $fileName);
-                $user->addPhoto($photo);
-                $manager->persist($photo);
-            }
+            $category = $gender === Gender::Homme ? 'men' : 'women';
+            $portraitIndex = $portraitIndexes[$category]++ % 32;
+            $photo = new Photo();
+            $photo->setPath($this->portraitPath($uploadDirectory, $category, $portraitIndex));
+            $user->addPhoto($photo);
+            $manager->persist($photo);
         }
 
         $manager->flush();
+    }
+
+    private function portraitPath(string $uploadDirectory, string $category, int $index): string
+    {
+        $filename = sprintf('randomuser-%s-%d.jpg', $category, $index);
+        $path = $uploadDirectory.'/'.$filename;
+
+        if (!is_file($path)) {
+            $response = $this->httpClient->request('GET', sprintf('https://randomuser.me/api/portraits/%s/%d.jpg', $category, $index), [
+                'max_duration' => 10,
+            ]);
+            $image = $response->getContent();
+            if ((getimagesizefromstring($image)[2] ?? null) !== IMAGETYPE_JPEG) {
+                throw new RuntimeException('Random User n’a pas renvoyé un portrait JPEG.');
+            }
+
+            if (file_put_contents($path, $image, LOCK_EX) === false) {
+                throw new RuntimeException(sprintf('Impossible d’enregistrer le portrait %s.', $filename));
+            }
+        }
+
+        return 'uploads/profiles/'.$filename;
     }
 }

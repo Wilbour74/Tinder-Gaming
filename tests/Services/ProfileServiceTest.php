@@ -6,10 +6,13 @@ use App\Entity\User;
 use App\Entity\UserMatches;
 use App\Repository\UserMatchesRepository;
 use App\Services\ProfileService;
+use App\Services\ProfileViewQuota;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class ProfileServiceTest extends TestCase
@@ -50,7 +53,7 @@ final class ProfileServiceTest extends TestCase
             ->with(self::identicalTo($existingMatch));
         $entityManager->expects(self::once())->method('flush');
 
-        self::assertTrue((new ProfileService($entityManager, new MockClock(), new ArrayAdapter()))->likeUser($liker, $liked));
+        self::assertTrue((new ProfileService($entityManager, new ProfileViewQuota(new MockClock(), new LockFactory(new InMemoryStore()), new ArrayAdapter())))->likeUser($liker, $liked));
 
         self::assertTrue($existingMatch->isUserOneLiked());
         self::assertTrue($existingMatch->isUserTwoLiked());
@@ -90,6 +93,6 @@ final class ProfileServiceTest extends TestCase
             ->with(UserMatches::class)
             ->willReturn($repository);
 
-        self::assertFalse((new ProfileService($entityManager, new MockClock(), new ArrayAdapter()))->hasSeenProfile($viewer, $liker));
+        self::assertFalse((new ProfileService($entityManager, new ProfileViewQuota(new MockClock(), new LockFactory(new InMemoryStore()), new ArrayAdapter())))->hasSeenProfile($viewer, $liker));
     }
 }
