@@ -1,0 +1,538 @@
+:root {
+    --paper: #fcf8f3;
+    --surface: #fffdfa;
+    --ink: #271b21;
+    --muted: #68575d;
+    --line: #e8dbd5;
+    --accent: #b93c48;
+    --accent-dark: #922b39;
+    --rose: #fae7e5;
+    --radius: 24px;
+    --display-font: "Instrument Serif", Georgia, serif;
+    --bs-body-font-family: "DM Sans", system-ui, sans-serif;
+    --bs-body-color: var(--ink);
+    --bs-body-bg: var(--paper);
+    --bs-secondary-color: var(--muted);
+}
+
+body {
+    background: radial-gradient(ellipse at 92% 10%, #f9eae5, transparent 37rem), var(--paper);
+    min-height: 100vh;
+}
+
+a {
+    color: var(--accent-dark);
+    text-underline-offset: .2em;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.site-shell {
+    width: min(100% - 3rem, 67rem);
+    margin-inline: auto;
+}
+
+main.site-shell {
+    padding-block: clamp(2rem, 5vw, 4.5rem);
+}
+
+.site-nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding-block: .8rem;
+}
+
+.nav-shell {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.site-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: -.05em;
+}
+
+.brand-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.45rem;
+    aspect-ratio: 1;
+    color: white;
+    background: linear-gradient(145deg, #d95b5c, #ab3248);
+    border-radius: .85rem;
+    font: 1.15rem/1 system-ui;
+}
+
+.nav-links .nav-link {
+    color: var(--muted);
+    border-radius: 2rem;
+    padding: .55rem .95rem;
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.nav-links .nav-link:hover,
+.nav-links .nav-link.active {
+    color: var(--accent-dark);
+    background-color: var(--rose);
+}
+
+.page-heading {
+    margin-bottom: clamp(1.4rem, 3vw, 2.4rem);
+}
+
+.page-heading h1,
+.auth-content h1,
+.discovery-empty h2,
+.match-panel h2 {
+    margin: 0;
+    font: 400 clamp(3.2rem, 8vw, 5.3rem)/.95 var(--display-font);
+    letter-spacing: -.035em;
+}
+
+.page-heading p {
+    margin: .7rem 0 0;
+    color: var(--muted);
+}
+
+.discovery-layout,
+.settings-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, .49fr);
+    gap: clamp(1rem, 3vw, 2.35rem);
+    align-items: start;
+}
+
+.surface {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 12px 38px #562f2110;
+}
+
+.profile-card {
+    overflow: hidden;
+}
+
+.profile-visual {
+    padding: .65rem .65rem 0;
+}
+
+.profile-visual .carousel,
+.profile-placeholder {
+    overflow: hidden;
+    border-radius: calc(var(--radius) - .55rem);
+    background: #e9cec6;
+}
+
+.profile-visual img,
+.profile-placeholder {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1.55;
+    max-height: 25rem;
+    object-fit: cover;
+    object-position: center 42%;
+}
+
+.profile-placeholder {
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 30% 20%, #f6ddd2, #df9d9f);
+    color: #77383f;
+    font: 400 clamp(5rem, 16vw, 10rem)/1 var(--display-font);
+}
+
+.carousel-indicators {
+    top: .55rem;
+    bottom: auto;
+    margin-inline: 14%;
+}
+
+.carousel-indicators [data-bs-target] {
+    flex: 1;
+    max-width: 4.5rem;
+    height: .22rem;
+    border-radius: 1rem;
+    background-clip: padding-box;
+    box-shadow: 0 2px 6px #0005;
+}
+
+.profile-visual .carousel-control-prev,
+.profile-visual .carousel-control-next {
+    opacity: 1;
+    width: 3.75rem;
+}
+
+.profile-visual .carousel-control-prev span:first-child,
+.profile-visual .carousel-control-next span:first-child {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #261b22b8;
+    color: white;
+    font: 1.6rem/1 system-ui;
+}
+
+.profile-details {
+    padding: clamp(1.15rem, 4vw, 1.9rem);
+}
+
+.profile-identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .65rem 1rem;
+}
+
+.profile-identity h2 {
+    margin: 0;
+    font: 400 clamp(2.2rem, 5vw, 3.35rem)/1 var(--display-font);
+    overflow-wrap: anywhere;
+}
+
+.profile-identity h2 span {
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: .68em;
+}
+
+.intent-label,
+.plan-label {
+    margin: 0;
+    padding: .3rem .65rem;
+    border-radius: 2rem;
+    background: var(--rose);
+    color: var(--accent-dark);
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.profile-description {
+    margin: 1rem 0 1.4rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.profile-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: .7rem;
+}
+
+.btn {
+    --bs-btn-border-radius: 2rem;
+    --bs-btn-padding-x: 1.2rem;
+    --bs-btn-padding-y: .65rem;
+    --bs-btn-font-weight: 700;
+    min-height: 2.75rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-bg: var(--accent-dark);
+    --bs-btn-hover-border-color: var(--accent-dark);
+    --bs-btn-active-bg: #792333;
+    --bs-btn-active-border-color: #792333;
+    --bs-btn-disabled-bg: var(--accent-dark);
+    --bs-btn-disabled-border-color: var(--accent-dark);
+    --bs-btn-focus-shadow-rgb: 185, 60, 72;
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--ink);
+    --bs-btn-border-color: #bdaba8;
+    --bs-btn-hover-color: var(--accent-dark);
+    --bs-btn-hover-bg: var(--rose);
+    --bs-btn-hover-border-color: #c79796;
+}
+
+.profile-actions span {
+    margin-right: .25rem;
+}
+
+.discovery-aside {
+    display: grid;
+    gap: 1rem;
+}
+
+.sidebar-panel {
+    padding: 1.35rem;
+}
+
+.panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.sidebar-panel h2,
+.settings-panel h2,
+.settings-section legend {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+#remaining-profile-views {
+    margin: 1rem 0 .7rem;
+    line-height: 1.2;
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+#remaining-profile-views strong {
+    color: var(--ink);
+    font: 400 2.8rem/1 var(--display-font);
+}
+
+.quota-panel progress {
+    display: block;
+    width: 100%;
+    height: .55rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: 1rem;
+    background: var(--rose);
+    accent-color: var(--accent);
+}
+
+.quota-panel progress::-webkit-progress-bar {
+    background: var(--rose);
+}
+
+.quota-panel progress::-webkit-progress-value {
+    border-radius: 1rem;
+    background: var(--accent);
+}
+
+.quota-panel progress::-moz-progress-bar {
+    border-radius: 1rem;
+    background: var(--accent);
+}
+
+.quota-reset {
+    margin: .8rem 0 0;
+    color: var(--muted);
+    font-size: .88rem;
+}
+
+.preferences-panel a {
+    display: inline-block;
+    margin-top: .65rem;
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.discovery-empty,
+.match-panel {
+    position: relative;
+    text-align: center;
+    padding: clamp(1.5rem, 6vw, 3rem);
+}
+
+.discovery-empty h2,
+.match-panel h2 {
+    font-size: clamp(2.45rem, 6vw, 3.3rem);
+}
+
+.discovery-empty p,
+.match-panel p {
+    margin: 1rem 0 1.35rem;
+    color: var(--muted);
+}
+
+.discovery-empty p:last-child {
+    margin-bottom: 0;
+}
+
+.state-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 3.8rem;
+    aspect-ratio: 1;
+    margin-bottom: 1rem;
+    border-radius: 50%;
+    background: var(--rose);
+    color: var(--accent-dark);
+    font: 2rem/1 system-ui;
+}
+
+.match-mark {
+    align-self: center;
+    margin-bottom: 1rem;
+}
+
+.match-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+}
+
+.auth-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: hidden;
+    max-width: 59rem;
+    margin-inline: auto;
+}
+
+.auth-visual {
+    min-height: 34rem;
+    background: #e9cec6 url('../images/cafe-rencontre.webp') center 40% / cover no-repeat;
+}
+
+.auth-content {
+    align-self: center;
+    padding: clamp(1.5rem, 5vw, 3.5rem);
+}
+
+.auth-mark {
+    margin-bottom: 1.1rem;
+}
+
+.auth-content h1 {
+    margin-bottom: 1.7rem;
+    font-size: clamp(3rem, 7vw, 4.5rem);
+}
+
+.auth-switch {
+    margin: 1.25rem 0 0;
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+.auth-switch a {
+    font-weight: 700;
+}
+
+.settings-panel {
+    padding: clamp(1.2rem, 4vw, 2rem);
+}
+
+.settings-section {
+    margin: 0 0 1.1rem;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.settings-section legend,
+.settings-panel h2 {
+    margin-bottom: .9rem;
+}
+
+.field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .35rem 1rem;
+}
+
+.form-label,
+.choice-grid legend {
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.form-control,
+.form-select {
+    border-radius: .75rem;
+    border-color: #cebdb8;
+    background-color: var(--surface);
+    min-height: 2.75rem;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 .22rem #b93c482b;
+}
+
+.form-check-input:checked {
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+.photo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+    margin-bottom: 1.2rem;
+}
+
+.photo-tile {
+    position: relative;
+}
+
+.photo-tile img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: .8rem;
+}
+
+.photo-remove {
+    position: absolute;
+    top: .35rem;
+    right: .35rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 0;
+    color: white;
+    background: #271b21d9;
+}
+
+.registration-visual {
+    border-radius: var(--radius);
+}
+
+@media (max-width: 767.98px) {
+    .site-shell {
+        width: min(100% - 2rem, 35rem);
+    }
+
+    .discovery-layout,
+    .settings-layout,
+    .auth-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .auth-visual {
+        min-height: 0;
+        aspect-ratio: 2.25;
+        background-position: center 36%;
+    }
+
+    .registration-visual {
+        display: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .field-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-visual img,
+    .profile-placeholder {
+        aspect-ratio: 1.12;
+    }
+}

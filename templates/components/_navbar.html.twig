@@ -1,19 +1,34 @@
-{% block menu %}
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-    <div class="container">
-        <a class="navbar-brand fw-bold" href="{{ path('app_home') }}">Mon application</a>
+{% set activeRoute = app.request.attributes.get('_route') %}
+<nav class="navbar navbar-expand-sm site-nav" aria-label="Navigation principale">
+    <div class="site-shell nav-shell">
+        <a class="navbar-brand site-brand" href="{{ path('show_profiles') }}">
+            <span class="brand-mark" aria-hidden="true">♥</span> Tinder Gaming
+        </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation" aria-expanded="false" aria-label="Afficher le menu">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainNavigation">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link" href="{{ path('app_home') }}">Accueil</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ path('app_about') }}">À propos</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ path('app_random') }}">Citation aléatoire</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ path('app_wrestler') }}">Catcheurs</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ path('new_profile') }}">Nouveau profil</a></li>
+            <ul class="navbar-nav align-items-sm-center ms-auto gap-sm-2 nav-links">
+                {% if is_granted('IS_AUTHENTICATED_FULLY') %}
+                    <li class="nav-item">
+                        <a class="nav-link{{ activeRoute == 'show_profiles' ? ' active' }}" href="{{ path('show_profiles') }}"{% if activeRoute == 'show_profiles' %} aria-current="page"{% endif %}>Découvrir</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link{{ activeRoute == 'app_user_edit' ? ' active' }}" href="{{ path('app_user_edit', {id: app.user.id}) }}"{% if activeRoute == 'app_user_edit' %} aria-current="page"{% endif %}>Mon profil</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link{{ activeRoute == 'subscription_plans' ? ' active' }}" href="{{ path('subscription_plans') }}"{% if activeRoute == 'subscription_plans' %} aria-current="page"{% endif %}>Abonnements</a>
+                    </li>
+                    <li class="nav-item"><a class="nav-link" href="{{ path('logout') }}">Déconnexion</a></li>
+                {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link{{ activeRoute == 'login' ? ' active' }}" href="{{ path('login') }}"{% if activeRoute == 'login' %} aria-current="page"{% endif %}>Connexion</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link{{ activeRoute == 'app_user' ? ' active' }}" href="{{ path('app_user') }}"{% if activeRoute == 'app_user' %} aria-current="page"{% endif %}>Inscription</a>
+                    </li>
+                {% endif %}
             </ul>
         </div>
     </div>
 </nav>
-{% endblock %}

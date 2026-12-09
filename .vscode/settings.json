@@ -1,0 +1,12 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^php bin/console doctrine:schema:validate$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^php bin/console doctrine:database:drop --if-exists --force && php bin/console doctrine:database:create && php bin/console doctrine:migrations:migrate --no-interaction$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

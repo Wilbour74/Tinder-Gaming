@@ -1,0 +1,88 @@
+{% extends 'base.html.twig' %}
+
+{% set editing = state == 'update' %}
+{% block title %}{{ editing ? 'Mon profil' : 'Inscription' }} | Tinder Gaming{% endblock %}
+
+{% block body %}
+    <header class="page-heading">
+        <h1>{{ editing ? 'Mon profil' : 'Créer un compte' }}</h1>
+        {% if editing %}
+            <p>Gère les informations et les photos visibles sur ton profil.</p>
+        {% endif %}
+    </header>
+
+    <div class="settings-layout">
+        <section class="surface settings-panel" aria-label="{{ editing ? 'Modifier le profil' : 'Inscription' }}">
+            {{ form_start(userForm) }}
+                {{ form_errors(userForm) }}
+
+                <fieldset class="settings-section">
+                    <legend>Mon compte</legend>
+                    <div class="field-grid">
+                        {{ form_row(userForm.username, {label: 'Nom d’utilisateur', attr: {autocomplete: 'username'}}) }}
+                        {{ form_row(userForm.password, {
+                            label: editing ? 'Nouveau mot de passe' : 'Mot de passe',
+                            attr: {autocomplete: 'new-password'},
+                            help: editing ? 'Laisse ce champ vide pour garder ton mot de passe actuel.' : ''
+                        }) }}
+                    </div>
+                </fieldset>
+
+                <fieldset class="settings-section">
+                    <legend>À propos de moi</legend>
+                    {{ form_row(userForm.description, {label: 'Ma description'}) }}
+                    <div class="field-grid">
+                        {{ form_row(userForm.gender) }}
+                        {% if not editing %}
+                            {{ form_row(userForm.birthdate, {label: 'Date de naissance'}) }}
+                        {% endif %}
+                    </div>
+                    {{ form_row(userForm.seriousRelationship, {label: 'Je recherche une relation sérieuse'}) }}
+                    {{ form_row(userForm.passions) }}
+                </fieldset>
+
+                <fieldset class="settings-section" id="preferences">
+                    <legend>Mes préférences</legend>
+                    <div class="field-grid choice-grid">
+                        {{ form_row(userForm.preferences) }}
+                        {{ form_row(userForm.agePreference) }}
+                    </div>
+                </fieldset>
+
+                <button type="submit" class="btn btn-primary">{{ editing ? 'Enregistrer mon profil' : 'Créer mon compte' }}</button>
+                {% if not editing %}
+                    <p class="auth-switch">Déjà un compte ? <a href="{{ path('login') }}">Se connecter</a></p>
+                {% endif %}
+            {{ form_end(userForm) }}
+        </section>
+
+        {% if editing %}
+            <section class="surface settings-panel photo-panel" aria-labelledby="photos-title">
+                <h2 id="photos-title">Mes photos</h2>
+                {% if photos is not empty %}
+                    <div class="photo-grid">
+                        {% for photo in photos %}
+                            <div class="photo-tile">
+                                <img src="{{ asset(photo.path starts with 'uploads/' ? photo.path : 'uploads/profiles/' ~ photo.path) }}" alt="Photo {{ loop.index }} de mon profil">
+                                <form method="post" action="{{ path('app_photo_delete', {id: photo.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete-photo-' ~ photo.id) }}">
+                                    <button type="submit" class="photo-remove" aria-label="Supprimer la photo {{ loop.index }}" onclick="return confirm('Supprimer cette photo ?');">×</button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-body-secondary">Aucune photo pour le moment.</p>
+                {% endif %}
+
+                {{ form_start(photoForm) }}
+                    {{ form_errors(photoForm) }}
+                    {{ form_row(photoForm.photoFile, {label: 'Choisir une photo'}) }}
+                    <button type="submit" class="btn btn-outline-secondary w-100">Ajouter la photo</button>
+                {{ form_end(photoForm) }}
+            </section>
+        {% else %}
+            <div class="auth-visual registration-visual" aria-hidden="true"></div>
+        {% endif %}
+    </div>
+{% endblock %}
