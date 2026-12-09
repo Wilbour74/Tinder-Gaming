@@ -35,7 +35,6 @@ class UserType extends AbstractType
                 'multiple' => true,
                 'expanded' => true,
                 'required' => false,
-                'by_reference' => false,
             ])
             ->add('password', PasswordType::class, [
                 'mapped' => false,

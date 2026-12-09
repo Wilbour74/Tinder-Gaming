@@ -21,7 +21,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function __construct(private UserPasswordHasherInterface $passwordHasher)
     {
         $this->photos = new ArrayCollection();
-        $this->userPassions = new ArrayCollection();
     }
 
     #[ORM\Id]
@@ -56,9 +55,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private array $preferences = [];
 
-    /** @var Collection<int, UserPassion> */
-    #[ORM\OneToMany(targetEntity: UserPassion::class, mappedBy: 'user', cascade: ['persist'], orphanRemoval: true)]
-    private Collection $userPassions;
+    /** @var list<Passion> */
+    #[ORM\Column(type: 'json', enumType: Passion::class)]
+    private array $passions = [];
 
     #[ORM\Column(length: 5, enumType: AgeRange::class)]
     #[Assert\NotNull(message: 'Veuillez choisir une tranche d’âge.')]
@@ -233,25 +232,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     /** @return list<Passion> */
     public function getPassions(): array
     {
-        return array_values($this->userPassions->map(static fn (UserPassion $link): Passion => $link->getPassion())->toArray());
+        return $this->passions;
     }
 
     /** @param list<Passion> $passions */
     public function setPassions(array $passions): void
     {
-        foreach ($this->userPassions as $link) {
-            if (!in_array($link->getPassion(), $passions, true)) {
-                $this->userPassions->removeElement($link);
-            }
-        }
-
-        $existing = $this->getPassions();
-        foreach ($passions as $passion) {
-            if (!in_array($passion, $existing, true)) {
-                $this->userPassions->add(new UserPassion($this, $passion));
-                $existing[] = $passion;
-            }
-        }
+        $this->passions = array_values(array_unique($passions, SORT_REGULAR));
     }
 
     public function getPreferences()

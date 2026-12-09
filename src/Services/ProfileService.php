@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Entity\User;
 use App\Entity\UserMatches;
-use App\Entity\UserPassion;
 use App\Enum\AgeRange;
-use App\Enum\Passion;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -71,7 +69,11 @@ final class ProfileService
         }
 
         $likedUserIds = $this->findIncomingLikeIds($user);
-        $passionScores = $this->commonPassionScores($user, $candidates);
+        $passions = array_column($user->getPassions(), 'value');
+        $passionScores = [];
+        foreach ($candidates as $candidate) {
+            $passionScores[$candidate->getId()] = count(array_intersect($passions, array_column($candidate->getPassions(), 'value')));
+        }
         shuffle($candidates);
         usort($candidates, static fn (User $first, User $second): int =>
             [$passionScores[$second->getId()] ?? 0, isset($likedUserIds[$second->getId()])]
@@ -88,30 +90,6 @@ final class ProfileService
         $this->markProfileSeen($viewedMatch, $user);
         $this->entityManager->persist($viewedMatch);
         return $candidate;
-    }
-
-    /** @param list<User> $candidates
-     * @return array<int, int>
-     */
-    private function commonPassionScores(User $user, array $candidates): array
-    {
-        $passions = $user->getPassions();
-        if ($passions === []) {
-            return [];
-        }
-
-        $rows = $this->entityManager->createQueryBuilder()
-            ->select('IDENTITY(link.user) AS candidateId', 'COUNT(link.passion) AS shared')
-            ->from(UserPassion::class, 'link')
-            ->where('IDENTITY(link.user) IN (:candidates)')
-            ->andWhere('link.passion IN (:passions)')
-            ->groupBy('link.user')
-            ->setParameter('candidates', array_map(static fn (User $candidate): int => $candidate->getId(), $candidates))
-            ->setParameter('passions', array_map(static fn (Passion $passion): string => $passion->value, $passions))
-            ->getQuery()
-            ->getArrayResult();
-
-        return array_column($rows, 'shared', 'candidateId');
     }
 
     public function generateIncomingLikes(User $user, AgeRange $ageRange, int $percentage): int

@@ -2,6 +2,8 @@
 
 Tinder Gaming est une application de rencontre développée avec Symfony 8.1, Twig, Doctrine ORM et MySQL. Elle permet de consulter des profils, d’envoyer des likes et d’obtenir un match lorsque deux personnes se likent.
 
+Pour suivre les parcours et comprendre le rôle de chaque service, consulte le [workflow de l’application](WORKFLOW.md).
+
 ## Démarrer en local
 
 Il faut PHP 8.4 ou supérieur avec `pdo_mysql`, Composer et un serveur MySQL. La CLI Symfony permet de lancer le serveur de développement. Pour les tests, active aussi `pdo_sqlite`.
@@ -29,7 +31,7 @@ Dans **Mon profil**, tu peux modifier la description, les photos, les passions e
 
 La découverte sélectionne les profils encore jamais vus qui correspondent à tes préférences d’âge et de genre. Les profils avec le plus de passions en commun apparaissent en premier. À égalité, les profils qui t’ont déjà liké sont prioritaires, puis l’ordre est aléatoire. **Passer** affiche le profil suivant et **J’aime** enregistre un like. Si l’autre personne t’a déjà liké, l’application affiche le match.
 
-Les passions sont définies dans l’enum [Passion](src/Enum/Passion.php) et associées aux comptes dans la table pivot `user_passion`. Le classement des profils et les likes sont gérés dans [ProfileService](src/Services/ProfileService.php).
+Les passions sont définies dans l’enum [Passion](src/Enum/Passion.php) et stockées sous forme de liste JSON dans `user.passions`. Le classement des profils et les likes sont gérés dans [ProfileService](src/Services/ProfileService.php).
 
 ## Abonnements et vues
 
