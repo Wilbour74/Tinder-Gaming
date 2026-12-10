@@ -83,6 +83,16 @@ Pour trouver un identifiant de connexion de test, liste quelques comptes. Le mot
 php bin/console dbal:run-sql 'SELECT id, username FROM user ORDER BY id LIMIT 5'
 ```
 
+## Administration et suppression de compte
+
+Donne le rôle administrateur à un compte existant depuis la console, puis connecte-toi avec ce compte pour ouvrir `/admin`.
+
+```bash
+php bin/console app:user:grant-admin mon_pseudo
+```
+
+La page liste les utilisateurs, leur formule, leurs likes reçus et leurs matchs. Un administrateur peut modifier ou supprimer un compte. Chaque membre peut aussi supprimer le sien depuis **Mon profil**. La facturation Stripe se gère séparément.
+
 ## Commandes utiles
 
 ```bash

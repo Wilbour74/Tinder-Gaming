@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Exception\DailyProfileViewLimitReached;
+use App\Repository\UserMatchesRepository;
 use App\Services\ProfileService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,8 +38,24 @@ class ProfileController extends AbstractController
         ], new Response(status: $limitReached ? Response::HTTP_TOO_MANY_REQUESTS : Response::HTTP_OK));
     }
 
+    #[Route('/matches', name: 'profile_matches', methods: ['GET'])]
+    public function matches(UserMatchesRepository $matches): Response
+    {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
+        return $this->render('profile/matches.html.twig', [
+            'viewer' => $user,
+            'matches' => $matches->findMutualLikes($user),
+        ]);
+    }
+
     #[Route('/profiles/{id}/like', name: 'like_profile', methods: ['POST'])]
-    public function like(User $profile, Request $request, ProfileService $profileService): Response {
+    public function like(User $profile, Request $request, ProfileService $profileService): Response
+    {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
 
         $currentUser = $this->getUser();

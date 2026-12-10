@@ -8,6 +8,9 @@
         <div class="auth-content">
             <span class="brand-mark auth-mark" aria-hidden="true">♥</span>
             <h1 id="login-title">Connexion</h1>
+            {% for message in app.flashes('account_deleted') %}
+                <p class="alert alert-success" role="status">{{ message }}</p>
+            {% endfor %}
             {% if error %}
                 <div class="alert alert-danger" role="alert">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
             {% endif %}

@@ -6,6 +6,7 @@ use App\Repository\UserRepository;
 use App\Enum\AgeRange;
 use App\Enum\Passion;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -16,8 +17,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\UniqueConstraint(name: 'UNIQ_IDENTIFIER_USERNAME', fields: ['username'])]
+#[UniqueEntity(fields: ['username'], message: 'Ce nom d’utilisateur est déjà utilisé.')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    public const array GENDER_CHOICES = [
+        'Homme' => 'homme',
+        'Femme' => 'femme',
+    ];
+
     public function __construct(private UserPasswordHasherInterface $passwordHasher)
     {
         $this->photos = new ArrayCollection();
@@ -33,6 +40,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private Subscription $subscription;
 
     #[ORM\Column(length: 180)]
+    #[Assert\NotBlank(message: 'Indique un nom d’utilisateur.')]
+    #[Assert\Length(max: 180)]
     private ?string $username = null;
 
     #[ORM\Column(type:"text", length: 500)]

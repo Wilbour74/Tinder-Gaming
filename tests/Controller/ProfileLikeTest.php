@@ -2,8 +2,10 @@
 
 namespace App\Tests\Controller;
 
+use App\Entity\Photo;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Entity\UserMatches;
 use App\Enum\AgeRange;
 use App\Enum\Passion;
 use App\Services\ProfileService;
@@ -98,6 +100,48 @@ final class ProfileLikeTest extends WebTestCase
         );
     }
 
+    public function testMatchesShowsOnlyTheViewersMutualLikesInBothDirections(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $container = self::getContainer();
+        $entityManager = $container->get(EntityManagerInterface::class);
+        $this->createSchema($entityManager);
+        $hasher = $container->get(UserPasswordHasherInterface::class);
+
+        $viewer = $this->createUser($hasher, 'Camille');
+        $alex = $this->createUser($hasher, 'Alex');
+        $sam = $this->createUser($hasher, 'Sam');
+        $noa = $this->createUser($hasher, 'Noa');
+        $charlie = $this->createUser($hasher, 'Charlie');
+        foreach ([$viewer, $alex, $sam, $noa, $charlie] as $user) {
+            $entityManager->persist($user);
+        }
+        $entityManager->flush();
+
+        $client->request('GET', '/matches');
+        self::assertResponseRedirects('http://localhost/login');
+
+        $profiles = $container->get(ProfileService::class);
+        $profiles->likeUser($viewer, $alex);
+        $profiles->likeUser($sam, $viewer);
+        $profiles->likeUser($noa, $charlie);
+        $profiles->likeUser($charlie, $noa);
+        $client->loginUser($viewer);
+        $client->request('GET', '/matches');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('main', 'Tu n’as pas encore de match.');
+
+        $profiles->likeUser($alex, $viewer);
+        $profiles->likeUser($viewer, $sam);
+        $page = $client->request('GET', '/matches');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('nav [aria-current="page"]', 'Mes matchs');
+        self::assertSame(['Sam', 'Alex'], $page->filter('.match-pair h2')->each(static fn ($heading): string => $heading->text()));
+        self::assertSame(['Camille', 'Camille'], $page->filter('.match-pair .match-member:first-child .fw-semibold')->each(static fn ($name): string => $name->text()));
+    }
+
     public function testAccountNavigationAndProfileOwnership(): void
     {
         $client = self::createClient();
@@ -140,6 +184,75 @@ final class ProfileLikeTest extends WebTestCase
 
         $client->request('GET', '/user/edit/'.$otherUser->getId());
         self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testAdminCanManageAccountsAndUsersCanDeleteThemselves(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $container = self::getContainer();
+        $entityManager = $container->get(EntityManagerInterface::class);
+        $entityManager->getConnection()->executeStatement('PRAGMA foreign_keys = ON');
+        $this->createSchema($entityManager);
+        $passwordHasher = $container->get(UserPasswordHasherInterface::class);
+
+        $admin = $this->createUser($passwordHasher, 'Admin');
+        $member = $this->createUser($passwordHasher, 'Camille');
+        $other = $this->createUser($passwordHasher, 'Alex');
+        $photo = (new Photo())->setPath('uploads/profiles/deletion-test.jpg')->setUser($member);
+        foreach ([$admin, $member, $other, $photo] as $entity) {
+            $entityManager->persist($entity);
+        }
+        $entityManager->flush();
+        $memberId = $member->getId();
+        $otherId = $other->getId();
+
+        $profiles = $container->get(ProfileService::class);
+        $profiles->likeUser($admin, $member);
+        $profiles->likeUser($member, $admin);
+        $profiles->likeUser($other, $member);
+
+        $client->loginUser($member);
+        $client->request('GET', '/admin');
+        self::assertResponseStatusCodeSame(403);
+        $client->request('POST', '/account/delete', ['_token' => 'invalid']);
+        self::assertResponseStatusCodeSame(403);
+
+        $application = new Application(self::$kernel);
+        $grantAdmin = new CommandTester($application->find('app:user:grant-admin'));
+        $grantAdmin->execute(['username' => 'Admin']);
+        $grantAdmin->assertCommandIsSuccessful();
+        $client->loginUser($entityManager->find(User::class, $admin->getId()));
+        $page = $client->request('GET', '/admin');
+        self::assertResponseIsSuccessful();
+        $row = $page->filter('tr')->reduce(static fn ($row): bool => str_contains($row->text(), 'Camille'));
+        self::assertSame(['Free', '2', '1'], array_slice($row->filter('td')->each(static fn ($cell): string => $cell->text()), 0, 3));
+
+        $client->clickLink('Modifier Camille');
+        self::assertResponseIsSuccessful();
+        $client->submitForm('Enregistrer les modifications', ['user[description]' => 'Description modifiée par un administrateur.']);
+        self::assertResponseRedirects('/admin', 303);
+        self::assertSame('Description modifiée par un administrateur.', $entityManager->find(User::class, $memberId)->getDescription());
+
+        $client->request('POST', '/admin/users/'.$memberId.'/delete', ['_token' => 'invalid']);
+        self::assertResponseStatusCodeSame(403);
+        $page = $client->request('GET', '/admin');
+        $deleteForm = $page->filter('form[action="/admin/users/'.$memberId.'/delete"]');
+        $client->submit($deleteForm->form());
+        self::assertResponseRedirects('/admin', 303);
+        self::assertNull($entityManager->find(User::class, $memberId));
+        self::assertSame(0, $entityManager->getRepository(Photo::class)->count([]));
+        self::assertSame(0, $entityManager->getRepository(UserMatches::class)->count([]));
+
+        $client->loginUser($entityManager->find(User::class, $otherId));
+        $page = $client->request('GET', '/user/edit/'.$otherId);
+        $client->submit($page->selectButton('Supprimer mon compte')->form());
+        self::assertResponseRedirects('/login', 303);
+        self::assertNull($entityManager->find(User::class, $otherId));
+        $client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'Ton compte a été supprimé.');
+        $client->request('GET', '/abonnements');
+        self::assertResponseRedirects('http://localhost/login');
     }
 
     public function testDiscoveryPrioritizesSharedPassions(): void

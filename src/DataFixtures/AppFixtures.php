@@ -6,8 +6,6 @@ use App\Entity\Photo;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\AgeRange;
-use App\Enum\Gender;
-use App\Enum\GenderPreference;
 use App\Enum\Passion;
 use App\Enum\Subscription as SeedPlan;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -43,6 +41,7 @@ class AppFixtures extends Fixture
             $offers[$plan->value] = $subscription;
         }
 
+        $genders = array_values(User::GENDER_CHOICES);
         $portraitIndexes = ['men' => 0, 'women' => 0];
         for ($userIndex = 1; $userIndex <= 500; ++$userIndex) {
             $user = new User($this->passwordHasher);
@@ -54,16 +53,16 @@ class AppFixtures extends Fixture
             $user->setSeriousRelationship($faker->boolean());
             $user->setPassions($faker->randomElements(Passion::cases(), $faker->numberBetween(1, 3)));
             $user->setBirthdate($faker->dateTimeBetween('-50 years', '-18 years'));
-            $gender = $faker->randomElement(Gender::cases());
-            $user->setGender($gender->value);
+            $gender = $faker->randomElement($genders);
+            $user->setGender($gender);
             $user->setPreferences($faker->randomElements(
-                array_map(static fn (GenderPreference $preference): string => $preference->value, GenderPreference::cases()),
-                $faker->numberBetween(1, count(GenderPreference::cases())),
+                $genders,
+                $faker->numberBetween(1, count($genders)),
             ));
             $user->setAgePreference($faker->randomElement(AgeRange::cases()));
             $manager->persist($user);
 
-            $category = $gender === Gender::Homme ? 'men' : 'women';
+            $category = $gender === 'homme' ? 'men' : 'women';
             $portraitIndex = $portraitIndexes[$category]++ % 32;
             $photo = new Photo();
             $photo->setPath($this->portraitPath($uploadDirectory, $category, $portraitIndex));

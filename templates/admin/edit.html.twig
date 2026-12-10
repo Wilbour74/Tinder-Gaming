@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Modifier {{ user.username }} | Tinder Gaming{% endblock %}
+
+{% block body %}
+    <header class="page-heading">
+        <h1>Modifier {{ user.username }}</h1>
+        <p><a href="{{ path('admin_users') }}">Retour aux utilisateurs</a></p>
+    </header>
+
+    <section class="surface settings-panel" aria-label="Modifier le compte">
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            <div class="field-grid">
+                {{ form_row(form.username, {label: 'Nom d’utilisateur'}) }}
+                {{ form_row(form.password, {label: 'Nouveau mot de passe', help: 'Laisse ce champ vide pour garder le mot de passe actuel.'}) }}
+            </div>
+            {{ form_rest(form) }}
+            <button type="submit" class="btn btn-primary">Enregistrer les modifications</button>
+        {{ form_end(form) }}
+    </section>
+{% endblock %}

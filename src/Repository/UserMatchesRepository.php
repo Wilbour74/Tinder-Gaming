@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Entity\User;
 use App\Entity\UserMatches;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -16,28 +17,43 @@ class UserMatchesRepository extends ServiceEntityRepository
         parent::__construct($registry, UserMatches::class);
     }
 
-//    /**
-//     * @return UserMatches[] Returns an array of UserMatches objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('u.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
+    /** @return list<UserMatches> */
+    public function findMutualLikes(User $user): array
+    {
+        return $this->createQueryBuilder('m')
+            ->addSelect('firstUser', 'secondUser')
+            ->join('m.userOne', 'firstUser')
+            ->join('m.userTwo', 'secondUser')
+            ->where('(m.userOne = :user OR m.userTwo = :user)')
+            ->andWhere('m.userOneLiked = true')
+            ->andWhere('m.userTwoLiked = true')
+            ->setParameter('user', $user)
+            ->orderBy('m.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
 
-//    public function findOneBySomeField($value): ?UserMatches
-//    {
-//        return $this->createQueryBuilder('u')
-//            ->andWhere('u.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /** @return array<int, array{likes: int, matches: int}> */
+    public function countInteractionsByUser(): array
+    {
+        $statistics = [];
+        foreach (['userOne' => 'userTwoLiked', 'userTwo' => 'userOneLiked'] as $side => $receivedLike) {
+            $rows = $this->createQueryBuilder('m')
+                ->select("IDENTITY(m.$side) AS userId")
+                ->addSelect("SUM(CASE WHEN m.$receivedLike = true THEN 1 ELSE 0 END) AS likes")
+                ->addSelect('SUM(CASE WHEN m.status = true THEN 1 ELSE 0 END) AS matches')
+                ->groupBy("m.$side")
+                ->getQuery()
+                ->getArrayResult();
+
+            foreach ($rows as $row) {
+                $id = (int) $row['userId'];
+                $statistics[$id] ??= ['likes' => 0, 'matches' => 0];
+                $statistics[$id]['likes'] += (int) $row['likes'];
+                $statistics[$id]['matches'] += (int) $row['matches'];
+            }
+        }
+
+        return $statistics;
+    }
 }

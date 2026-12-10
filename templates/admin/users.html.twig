@@ -1,0 +1,58 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Administration | Tinder Gaming{% endblock %}
+
+{% block body %}
+    <header class="page-heading">
+        <h1>Utilisateurs</h1>
+        <p>{{ users|length }} comptes</p>
+    </header>
+
+    {% for message in app.flashes('admin_success') %}
+        <p class="alert alert-success" role="status">{{ message }}</p>
+    {% endfor %}
+
+    <div class="surface settings-panel">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Compte</th>
+                        <th scope="col">Abonnement</th>
+                        <th scope="col">Likes reçus</th>
+                        <th scope="col">Matchs</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                        <tr>
+                            <th scope="row">
+                                {{ user.username }}
+                                {% if 'ROLE_ADMIN' in user.roles %}
+                                    <span class="badge text-bg-secondary">Admin</span>
+                                {% endif %}
+                            </th>
+                            <td>{{ user.subscription.plan|capitalize }}</td>
+                            <td>{{ statistics[user.id].likes ?? 0 }}</td>
+                            <td>{{ statistics[user.id].matches ?? 0 }}</td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a class="btn btn-outline-secondary" href="{{ path('admin_user_edit', {id: user.id}) }}">Modifier<span class="visually-hidden"> {{ user.username }}</span></a>
+                                    {% if user.id != app.user.id %}
+                                        <form method="post" action="{{ path('admin_user_delete', {id: user.id}) }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('admin-delete-' ~ user.id) }}">
+                                            <button type="submit" class="btn btn-outline-danger" onclick="return confirm(this.dataset.confirm);" data-confirm="Supprimer définitivement le compte de {{ user.username }} ?{% if user.subscription.priceInCents > 0 %} La facturation Stripe se gère séparément.{% endif %}">Supprimer<span class="visually-hidden"> {{ user.username }}</span></button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5">Aucun utilisateur.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

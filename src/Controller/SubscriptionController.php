@@ -14,8 +14,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class SubscriptionController extends AbstractController
 {
@@ -24,9 +22,14 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/abonnements', name: 'subscription_plans', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
-    public function plans(#[CurrentUser] User $user, EntityManagerInterface $entityManager): Response
+    public function plans(EntityManagerInterface $entityManager): Response
     {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         return $this->render('subscription/plans.html.twig', [
             'plans' => $entityManager->getRepository(Subscription::class)->findBy([], ['priceInCents' => 'ASC']),
             'currentPlan' => $user->getSubscription()->getPlan(),
@@ -34,13 +37,17 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/stripe/checkout/{plan}', name: 'stripe_checkout', methods: ['POST'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function checkout(
         string $plan,
-        #[CurrentUser] User $user,
         Request $request,
         LoggerInterface $logger,
     ): Response {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         if (!$this->isCsrfTokenValid('subscribe_'.$plan, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
         }
@@ -78,18 +85,20 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/stripe/success', name: 'stripe_success', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function success(): Response
     {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+
         $this->addFlash('subscription_info', 'Stripe a terminé le paiement. Ta formule s’affichera ici après confirmation.');
 
         return $this->redirectToRoute('subscription_plans');
     }
 
     #[Route('/stripe/cancel', name: 'stripe_cancel', methods: ['GET'])]
-    #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function cancel(): Response
     {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+
         $this->addFlash('subscription_info', 'Paiement annulé.');
 
         return $this->redirectToRoute('subscription_plans');
