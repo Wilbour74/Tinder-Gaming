@@ -50,7 +50,19 @@ Le compteur expire à **minuit, heure de Paris**. En cas de changement de formul
 
 ## Stripe en mode test
 
-Dans Stripe, crée trois tarifs en euros avec une facturation mensuelle, puis renseigne les valeurs dans `.env.local`.
+### Démonstration pour l’enseignant
+
+Le fichier `stripe.env` remis séparément contient les paramètres du compte Stripe de test. Depuis la racine du projet, ajoute son contenu à ton `.env.local` en conservant la configuration de ta base de données.
+
+```bash
+cat /chemin/vers/stripe.env >> .env.local
+```
+
+Connecte-toi avec un compte Free, ouvre **Abonnements**, puis choisis une offre. Sur Stripe Checkout, utilise la carte de test `4242 4242 4242 4242`, une date d’expiration future et un CVC à trois chiffres. Termine le paiement et reviens sur le site pour voir la formule activée. Tu peux ensuite essayer **Passer à** sur une autre offre. Le retour depuis Stripe suffit pour cette démonstration.
+
+### Configuration d’un autre compte Stripe
+
+Pour utiliser ton propre compte de test, crée trois tarifs mensuels en euros et renseigne les valeurs suivantes dans `.env.local`.
 
 | Variable | Valeur |
 | --- | --- |
@@ -58,15 +70,18 @@ Dans Stripe, crée trois tarifs en euros avec une facturation mensuelle, puis re
 | `STRIPE_PRICE_PREMIUM` | Identifiant `price_…` de Premium à 5 €/mois |
 | `STRIPE_PRICE_EXTRA` | Identifiant `price_…` d’Extra à 10 €/mois |
 | `STRIPE_PRICE_HARD` | Identifiant `price_…` de Hard à 15 €/mois |
-| `STRIPE_WEBHOOK_SECRET` | Secret `whsec_…` affiché par la CLI Stripe |
+| `STRIPE_WEBHOOK_SECRET` | Secret `whsec_…` affiché par la CLI Stripe si tu veux tester le webhook |
+| `STRIPE_PORTAL_CONFIGURATION` | Identifiant `bpc_…` de la configuration du portail Stripe qui autorise les changements de tarif |
 
-Laisse la CLI Stripe tourner pendant le paiement et adapte le port à celui de Symfony.
+Pour tester le webhook, laisse la CLI Stripe tourner pendant le paiement et adapte le port à celui de Symfony.
 
 ```bash
-stripe listen --events checkout.session.completed --forward-to http://localhost:8000/stripe/webhook
+stripe listen --events checkout.session.completed,customer.subscription.updated --forward-to http://localhost:8000/stripe/webhook
 ```
 
-Depuis un compte Free, choisis une offre sur **Abonnements**. Stripe Checkout s’ouvre pour le paiement. Le webhook vérifie la signature, le statut du paiement et le montant avant d’activer la formule. Tu peux ensuite recharger la page pour voir la formule active. Ce parcours couvre la première souscription. La logique Stripe est dans [StripeSubscription](src/Services/StripeSubscription.php).
+Depuis un compte Free, choisis une offre sur **Abonnements**. Le webhook vérifie la signature, le statut du paiement et le montant, puis enregistre la formule et l’identifiant de l’abonnement Stripe. La page de retour peut aussi confirmer le paiement auprès de Stripe pour le compte connecté.
+
+Pour changer entre Premium, Extra et Hard, active la modification des moyens de paiement et des abonnements dans la configuration du portail Stripe, puis autorise les trois tarifs mensuels. Le bouton **Passer à** ouvre une confirmation Stripe pour l’abonnement en cours. Le site synchronise la formule au retour du portail ou à la réception de `customer.subscription.updated`. Un ancien compte payant peut être rattaché à Stripe en rouvrant son lien de confirmation Checkout après la migration. La logique Stripe est dans [StripeSubscription](src/Services/StripeSubscription.php).
 
 ## Données de démonstration
 

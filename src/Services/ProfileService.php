@@ -17,7 +17,7 @@ final class ProfileService
     }
 
     /**
-     * Returns an unseen profile, prioritizing shared passions and then incoming likes.
+     * Resumes the current profile or selects one based on shared passions and incoming likes.
      */
     public function findNextUserInPreferred(User $user): ?User
     {
@@ -27,9 +27,16 @@ final class ProfileService
             return null;
         }
 
-        return $this->viewQuota->spendOnProfile($user, fn (): ?User =>
-            $this->entityManager->wrapInTransaction(fn (): ?User => $this->selectAndMarkNextProfile($user, $ageRange))
+        return $this->viewQuota->spendOnProfile(
+            $user,
+            fn (): ?User => $this->entityManager->wrapInTransaction(fn (): ?User => $this->selectAndMarkNextProfile($user, $ageRange)),
+            fn (int $id): ?User => $this->entityManager->find(User::class, $id),
         );
+    }
+
+    public function finishViewingProfile(User $viewer, User $profile): void
+    {
+        $this->viewQuota->clearCurrentProfile($viewer, $profile->getId());
     }
 
     public function remainingViewsToday(User $user): int

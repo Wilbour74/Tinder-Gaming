@@ -43,8 +43,11 @@ final class ProfileViewQuota
         }
     }
 
-    /** @param callable(): ?User $findProfile */
-    public function spendOnProfile(User $viewer, callable $findProfile): ?User
+    /**
+     * @param callable(): ?User    $findProfile
+     * @param callable(int): ?User $loadProfile
+     */
+    public function spendOnProfile(User $viewer, callable $findProfile, callable $loadProfile): ?User
     {
         $lock = $this->locks->createLock('profile-views.'.$viewer->getId());
         $lock->acquire(true);
@@ -52,6 +55,13 @@ final class ProfileViewQuota
         try {
             $item = $this->dailyItem($viewer);
             $quota = $item->get();
+            if (isset($quota['profileId'])) {
+                $profile = $loadProfile($quota['profileId']);
+                if ($profile !== null) {
+                    return $profile;
+                }
+            }
+
             if ($quota['remaining'] <= 0) {
                 throw new DailyProfileViewLimitReached();
             }
@@ -59,10 +69,28 @@ final class ProfileViewQuota
             $profile = $findProfile();
             if ($profile !== null) {
                 --$quota['remaining'];
+                $quota['profileId'] = $profile->getId();
                 $this->save($item->set($quota));
             }
 
             return $profile;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function clearCurrentProfile(User $viewer, int $profileId): void
+    {
+        $lock = $this->locks->createLock('profile-views.'.$viewer->getId());
+        $lock->acquire(true);
+
+        try {
+            $item = $this->dailyItem($viewer);
+            $quota = $item->get();
+            if (($quota['profileId'] ?? null) === $profileId) {
+                unset($quota['profileId']);
+                $this->save($item->set($quota));
+            }
         } finally {
             $lock->release();
         }

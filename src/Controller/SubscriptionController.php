@@ -33,6 +33,7 @@ final class SubscriptionController extends AbstractController
         return $this->render('subscription/plans.html.twig', [
             'plans' => $entityManager->getRepository(Subscription::class)->findBy([], ['priceInCents' => 'ASC']),
             'currentPlan' => $user->getSubscription()->getPlan(),
+            'canChangePlan' => $user->getStripeSubscriptionId() !== null,
         ]);
     }
 
@@ -56,12 +57,16 @@ final class SubscriptionController extends AbstractController
             throw $this->createNotFoundException('Formule introuvable.');
         }
 
-        if ($user->getSubscription()->getPlan() !== 'free') {
-            throw $this->createAccessDeniedException('Tu possèdes déjà un abonnement payant.');
+        if ($user->getStripeSubscriptionId() === null && $user->getSubscription()->getPlan() !== 'free') {
+            throw $this->createAccessDeniedException('Ton abonnement doit être rattaché à Stripe pour changer de formule.');
         }
 
         try {
-            $url = $this->stripe->createCheckout(
+            $url = $user->getStripeSubscriptionId() !== null ? $this->stripe->changePlan(
+                $user,
+                $plan,
+                $this->generateUrl('stripe_plan_return', referenceType: UrlGeneratorInterface::ABSOLUTE_URL),
+            ) : $this->stripe->createCheckout(
                 $user,
                 $plan,
                 $this->generateUrl('stripe_success', referenceType: UrlGeneratorInterface::ABSOLUTE_URL),
@@ -84,12 +89,44 @@ final class SubscriptionController extends AbstractController
         return $this->redirectToRoute('subscription_plans', status: Response::HTTP_SEE_OTHER);
     }
 
-    #[Route('/stripe/success', name: 'stripe_success', methods: ['GET'])]
-    public function success(): Response
+    #[Route('/stripe/plan-return', name: 'stripe_plan_return', methods: ['GET'])]
+    public function planReturn(LoggerInterface $logger): Response
     {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
 
-        $this->addFlash('subscription_info', 'Stripe a terminé le paiement. Ta formule s’affichera ici après confirmation.');
+        try {
+            $this->stripe->syncPlan($user);
+        } catch (ApiErrorException|\DomainException $exception) {
+            $logger->warning('Stripe plan synchronization failed.', ['exception_type' => $exception::class]);
+            $this->addFlash('subscription_error', 'La formule Stripe n’a pas pu être synchronisée.');
+        }
+
+        return $this->redirectToRoute('subscription_plans');
+    }
+
+    #[Route('/stripe/success', name: 'stripe_success', methods: ['GET'])]
+    public function success(Request $request, LoggerInterface $logger): Response
+    {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $confirmed = false;
+        try {
+            $confirmed = $this->stripe->confirmCheckout($user, $request->query->getString('session_id'));
+        } catch (ApiErrorException|\DomainException $exception) {
+            $logger->warning('Stripe Checkout confirmation failed.', ['exception_type' => $exception::class]);
+        }
+
+        $this->addFlash('subscription_info', $confirmed
+            ? 'Paiement confirmé. Tu peux consulter ta formule ci-dessous.'
+            : 'Ta formule s’affichera ici après confirmation du paiement.');
 
         return $this->redirectToRoute('subscription_plans');
     }
@@ -105,7 +142,7 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/stripe/webhook', name: 'stripe_webhook', methods: ['POST'], stateless: true)]
-    public function webhook(Request $request): Response
+    public function webhook(Request $request, LoggerInterface $logger): Response
     {
         if (!$this->stripe->hasWebhookSecret()) {
             return new Response(status: Response::HTTP_SERVICE_UNAVAILABLE);
@@ -114,8 +151,10 @@ final class SubscriptionController extends AbstractController
         try {
             $this->stripe->handleWebhook($request->getContent(), $request->headers->get('Stripe-Signature', ''));
         } catch (SignatureVerificationException|\UnexpectedValueException) {
+            $logger->warning('Stripe webhook rejected: invalid signature or payload.');
             return new Response(status: Response::HTTP_BAD_REQUEST);
-        } catch (\DomainException) {
+        } catch (\DomainException $exception) {
+            $logger->warning($exception->getMessage());
             return new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

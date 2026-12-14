@@ -13,7 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ProfileController extends AbstractController
 {
-    #[Route('/', name: 'show_profiles')]
+    #[Route('/', name: 'show_profiles', methods: ['GET'])]
     public function profiles(ProfileService $profileService): Response
     {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
@@ -36,6 +36,20 @@ class ProfileController extends AbstractController
             'remainingViews' => $limitReached ? 0 : $profileService->remainingViewsToday($currentUser),
             'limitReached' => $limitReached,
         ], new Response(status: $limitReached ? Response::HTTP_TOO_MANY_REQUESTS : Response::HTTP_OK));
+    }
+
+    #[Route('/profiles/{id}/pass', name: 'pass_profile', methods: ['POST'])]
+    public function pass(User $profile, Request $request, ProfileService $profileService): Response
+    {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $viewer = $this->getUser();
+        if (!$viewer instanceof User || !$this->isCsrfTokenValid('pass-profile-'.$profile->getId(), $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $profileService->finishViewingProfile($viewer, $profile);
+
+        return $this->redirectToRoute('show_profiles', status: Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/matches', name: 'profile_matches', methods: ['GET'])]
@@ -74,6 +88,7 @@ class ProfileController extends AbstractController
         }
 
         $newMatch = $profileService->likeUser($currentUser, $profile);
+        $profileService->finishViewingProfile($currentUser, $profile);
         $message = $newMatch ? sprintf('Vous avez un match avec %s !', $profile->getUsername()) : null;
 
         if ($request->isXmlHttpRequest()) {

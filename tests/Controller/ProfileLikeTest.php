@@ -9,9 +9,12 @@ use App\Entity\UserMatches;
 use App\Enum\AgeRange;
 use App\Enum\Passion;
 use App\Services\ProfileService;
+use App\Services\StripeSubscription;
 use App\Services\UserService;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
@@ -98,6 +101,95 @@ final class ProfileLikeTest extends WebTestCase
             '{"matchMessage":null,"nextUrl":"/"}',
             $client->getResponse()->getContent(),
         );
+    }
+
+    public function testSignedStripeWebhookActivatesThePayingAccount(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $container = self::getContainer();
+        $entityManager = $container->get(EntityManagerInterface::class);
+        $this->createSchema($entityManager);
+        $viewer = $this->createUser($container->get(UserPasswordHasherInterface::class), 'Camille');
+        $entityManager->persist($viewer);
+        $entityManager->flush();
+
+        $secret = 'whsec_test';
+        $container->set(StripeSubscription::class, new StripeSubscription(
+            $entityManager,
+            'sk_test_local',
+            $secret,
+            ['extra' => 'price_extra', 'hard' => 'price_hard'],
+            'bpc_test',
+        ));
+        $payload = json_encode([
+            'object' => 'event',
+            'type' => 'checkout.session.completed',
+            'data' => ['object' => [
+                'object' => 'checkout.session',
+                'subscription' => 'sub_test_extra',
+                'mode' => 'subscription',
+                'status' => 'complete',
+                'payment_status' => 'paid',
+                'currency' => 'eur',
+                'amount_total' => 1000,
+                'metadata' => ['user_id' => (string) $viewer->getId(), 'plan' => 'extra'],
+            ]],
+        ], JSON_THROW_ON_ERROR);
+
+        $client->request('POST', '/stripe/webhook', server: ['HTTP_STRIPE_SIGNATURE' => 'invalid'], content: $payload);
+        self::assertResponseStatusCodeSame(400);
+
+        $timestamp = time();
+        $signature = hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
+        $client->request('POST', '/stripe/webhook', server: ['HTTP_STRIPE_SIGNATURE' => "t=$timestamp,v1=$signature"], content: $payload);
+        self::assertResponseStatusCodeSame(204);
+        $updatedViewer = $entityManager->find(User::class, $viewer->getId());
+        self::assertSame('extra', $updatedViewer->getSubscription()->getPlan());
+        self::assertSame('sub_test_extra', $updatedViewer->getStripeSubscriptionId());
+
+        $stripePrice = 'price_extra';
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::exactly(3))->method('request')->willReturnCallback(
+            static function ($method, $url, $headers, $params) use (&$stripePrice): array {
+                if ($method === 'post') {
+                    self::assertSame('/v1/billing_portal/sessions', parse_url($url, PHP_URL_PATH));
+                    self::assertSame('cus_test', $params['customer']);
+                    self::assertSame('sub_test_extra', $params['flow_data']['subscription_update_confirm']['subscription']);
+                    self::assertSame([['id' => 'si_test', 'price' => 'price_hard']], $params['flow_data']['subscription_update_confirm']['items']);
+
+                    return ['{"object":"billing_portal.session","url":"https://billing.stripe.com/p/session/test"}', 200, []];
+                }
+
+                self::assertSame('/v1/subscriptions/sub_test_extra', parse_url($url, PHP_URL_PATH));
+
+                return [json_encode([
+                    'object' => 'subscription',
+                    'id' => 'sub_test_extra',
+                    'status' => 'active',
+                    'customer' => 'cus_test',
+                    'items' => ['object' => 'list', 'data' => [['id' => 'si_test', 'price' => ['id' => $stripePrice]]]],
+                ], JSON_THROW_ON_ERROR), 200, []];
+            },
+        );
+
+        $previousHttp = ApiRequestor::httpClient();
+        ApiRequestor::setHttpClient($http);
+        try {
+            $client->loginUser($updatedViewer);
+            $client->request('GET', '/abonnements');
+            $client->submitForm('Passer à Hard');
+            self::assertResponseRedirects('https://billing.stripe.com/p/session/test', 303);
+            self::assertSame('extra', $entityManager->find(User::class, $viewer->getId())->getSubscription()->getPlan());
+
+            $stripePrice = 'price_hard';
+            $client->request('GET', '/stripe/plan-return');
+            self::assertResponseRedirects('/abonnements');
+            $client->followRedirect();
+            self::assertSelectorTextContains('header', 'Ton abonnement actuel est Hard');
+        } finally {
+            ApiRequestor::setHttpClient($previousHttp);
+        }
     }
 
     public function testMatchesShowsOnlyTheViewersMutualLikesInBothDirections(): void
@@ -324,10 +416,28 @@ final class ProfileLikeTest extends WebTestCase
         $entityManager->flush();
 
         for ($index = 0; $index < $limit; ++$index) {
-            $client->request('GET', '/');
+            $page = $client->request('GET', '/');
             self::assertResponseIsSuccessful();
             self::assertSelectorExists('#profile-like-form');
-            self::assertSelectorTextContains('#remaining-profile-views', ($limit - $index - 1)." / $limit");
+            $remaining = ($limit - $index - 1)." / $limit";
+            self::assertSelectorTextContains('#remaining-profile-views', $remaining);
+
+            if ($index === 0 || $index === $limit - 1) {
+                $profileName = $page->filter('#profile-name')->text();
+                $client->request('GET', '/matches');
+                $page = $client->request('GET', '/');
+                self::assertResponseIsSuccessful();
+                self::assertSelectorTextSame('#profile-name', $profileName);
+                self::assertSelectorTextContains('#remaining-profile-views', $remaining);
+                $client->reload();
+                self::assertResponseIsSuccessful();
+                self::assertSelectorTextSame('#profile-name', $profileName);
+                self::assertSelectorTextContains('#remaining-profile-views', $remaining);
+            }
+
+            $form = $page->filter('#profile-pass-form');
+            $client->request('POST', $form->attr('action'), ['_token' => $form->filter('input[name="_token"]')->attr('value')]);
+            self::assertResponseRedirects('/', 303);
         }
 
         $client->loginUser($anotherViewer);
@@ -347,7 +457,7 @@ final class ProfileLikeTest extends WebTestCase
         $command = new CommandTester($application->find('app:subscription:set'));
         $command->execute(['user-id' => $viewer->getId(), 'plan' => 'premium']);
         $command->assertCommandIsSuccessful();
-        $client->request('GET', '/');
+        $page = $client->request('GET', '/');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('main', 'Abonnement Premium');
         self::assertSelectorTextContains('#remaining-profile-views', '14 / 25');
@@ -355,6 +465,9 @@ final class ProfileLikeTest extends WebTestCase
 
         $command->execute(['user-id' => $viewer->getId(), 'plan' => 'free']);
         $command->assertCommandIsSuccessful();
+        $form = $page->filter('#profile-pass-form');
+        $client->request('POST', $form->attr('action'), ['_token' => $form->filter('input[name="_token"]')->attr('value')]);
+        self::assertResponseRedirects('/', 303);
         $client->request('GET', '/');
         self::assertResponseStatusCodeSame(429);
 

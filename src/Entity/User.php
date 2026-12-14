@@ -39,6 +39,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\JoinColumn(name: 'id_subscription', nullable: false)]
     private Subscription $subscription;
 
+    #[ORM\Column(length: 255, unique: true, nullable: true)]
+    private ?string $stripeSubscriptionId = null;
+
     #[ORM\Column(length: 180)]
     #[Assert\NotBlank(message: 'Indique un nom d’utilisateur.')]
     #[Assert\Length(max: 180)]
@@ -104,6 +107,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setSubscription(Subscription $subscription): void
     {
         $this->subscription = $subscription;
+    }
+
+    public function getStripeSubscriptionId(): ?string
+    {
+        return $this->stripeSubscriptionId;
     }
 
     public function getUsername(): ?string
