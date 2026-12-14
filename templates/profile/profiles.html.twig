@@ -67,10 +67,13 @@
                                 {% endfor %}
                             </ul>
                         {% endif %}
+                        <form method="post" action="{{ path('pass_profile', {id: profile.id}) }}" id="profile-pass-form">
+                            <input type="hidden" name="_token" value="{{ csrf_token('pass-profile-' ~ profile.id) }}">
+                        </form>
                         <form method="post" action="{{ path('like_profile', {id: profile.id}) }}" id="profile-like-form">
                             <input type="hidden" name="_token" value="{{ csrf_token('like-profile-' ~ profile.id) }}">
                             <div class="profile-actions">
-                                <a href="{{ path('show_profiles') }}" class="btn btn-outline-secondary"><span aria-hidden="true">×</span> Passer</a>
+                                <button type="submit" form="profile-pass-form" class="btn btn-outline-secondary"><span aria-hidden="true">×</span> Passer</button>
                                 <button type="submit" class="btn btn-primary"><span aria-hidden="true">♥</span> J’aime</button>
                             </div>
                             <p class="text-danger mt-2 mb-0" id="profile-like-error" role="alert" hidden></p>

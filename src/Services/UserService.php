@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Entity\Photo;
 use App\Entity\Subscription;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,6 +13,7 @@ final class UserService
     public function __construct(
         private EntityManagerInterface $entityManager,
         private UserPasswordHasherInterface $passwordHasher,
+        private PhotoService $photoService,
     ) {
     }
 
@@ -32,5 +34,16 @@ final class UserService
         }
 
         $this->entityManager->flush();
+    }
+
+    public function deleteUser(User $user): void
+    {
+        $paths = $user->getPhotos()->map(static fn (Photo $photo): ?string => $photo->getPath())->toArray();
+        $this->entityManager->remove($user);
+        $this->entityManager->flush();
+
+        foreach (array_unique($paths) as $path) {
+            $this->photoService->removeUnusedFile($path);
+        }
     }
 }

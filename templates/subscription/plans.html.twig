@@ -23,10 +23,11 @@
                     <p class="text-body-secondary mb-2">{{ plan.dailyViewLimit }} vues de profil par jour</p>
                     {% if plan.plan == currentPlan %}
                         <span class="plan-label mt-auto">Formule actuelle</span>
-                    {% elseif currentPlan == 'free' and plan.priceInCents > 0 %}
+                    {% elseif plan.priceInCents > 0 and (currentPlan == 'free' or canChangePlan) %}
                         <form class="mt-auto" method="post" action="{{ path('stripe_checkout', {plan: plan.plan}) }}">
                             <input type="hidden" name="_token" value="{{ csrf_token('subscribe_' ~ plan.plan) }}">
-                            <button type="submit" class="btn btn-primary" aria-label="Souscrire à {{ plan.plan|capitalize }}">Souscrire</button>
+                            {% set action = canChangePlan ? 'Passer à ' ~ plan.plan|capitalize : 'Souscrire à ' ~ plan.plan|capitalize %}
+                            <button type="submit" class="btn btn-primary">{{ action }}</button>
                         </form>
                     {% endif %}
                 </article>

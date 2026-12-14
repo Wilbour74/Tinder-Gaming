@@ -2,6 +2,8 @@
 
 Tinder Gaming est une application de rencontre développée avec Symfony 8.1, Twig, Doctrine ORM et MySQL. Elle permet de consulter des profils, d’envoyer des likes et d’obtenir un match lorsque deux personnes se likent.
 
+Pour suivre les parcours et comprendre le rôle de chaque service, consulte le [workflow de l’application](WORKFLOW.md).
+
 ## Démarrer en local
 
 Il faut PHP 8.4 ou supérieur avec `pdo_mysql`, Composer et un serveur MySQL. La CLI Symfony permet de lancer le serveur de développement. Pour les tests, active aussi `pdo_sqlite`.
@@ -29,7 +31,7 @@ Dans **Mon profil**, tu peux modifier la description, les photos, les passions e
 
 La découverte sélectionne les profils encore jamais vus qui correspondent à tes préférences d’âge et de genre. Les profils avec le plus de passions en commun apparaissent en premier. À égalité, les profils qui t’ont déjà liké sont prioritaires, puis l’ordre est aléatoire. **Passer** affiche le profil suivant et **J’aime** enregistre un like. Si l’autre personne t’a déjà liké, l’application affiche le match.
 
-Les passions sont définies dans l’enum [Passion](src/Enum/Passion.php) et associées aux comptes dans la table pivot `user_passion`. Le classement des profils et les likes sont gérés dans [ProfileService](src/Services/ProfileService.php).
+Les passions sont définies dans l’enum [Passion](src/Enum/Passion.php) et stockées sous forme de liste JSON dans `user.passions`. Le classement des profils et les likes sont gérés dans [ProfileService](src/Services/ProfileService.php).
 
 ## Abonnements et vues
 
@@ -48,7 +50,19 @@ Le compteur expire à **minuit, heure de Paris**. En cas de changement de formul
 
 ## Stripe en mode test
 
-Dans Stripe, crée trois tarifs en euros avec une facturation mensuelle, puis renseigne les valeurs dans `.env.local`.
+### Démonstration pour l’enseignant
+
+Le fichier `stripe.env` remis séparément contient les paramètres du compte Stripe de test. Depuis la racine du projet, ajoute son contenu à ton `.env.local` en conservant la configuration de ta base de données.
+
+```bash
+cat /chemin/vers/stripe.env >> .env.local
+```
+
+Connecte-toi avec un compte Free, ouvre **Abonnements**, puis choisis une offre. Sur Stripe Checkout, utilise la carte de test `4242 4242 4242 4242`, une date d’expiration future et un CVC à trois chiffres. Termine le paiement et reviens sur le site pour voir la formule activée. Tu peux ensuite essayer **Passer à** sur une autre offre. Le retour depuis Stripe suffit pour cette démonstration.
+
+### Configuration d’un autre compte Stripe
+
+Pour utiliser ton propre compte de test, crée trois tarifs mensuels en euros et renseigne les valeurs suivantes dans `.env.local`.
 
 | Variable | Valeur |
 | --- | --- |
@@ -56,15 +70,18 @@ Dans Stripe, crée trois tarifs en euros avec une facturation mensuelle, puis re
 | `STRIPE_PRICE_PREMIUM` | Identifiant `price_…` de Premium à 5 €/mois |
 | `STRIPE_PRICE_EXTRA` | Identifiant `price_…` d’Extra à 10 €/mois |
 | `STRIPE_PRICE_HARD` | Identifiant `price_…` de Hard à 15 €/mois |
-| `STRIPE_WEBHOOK_SECRET` | Secret `whsec_…` affiché par la CLI Stripe |
+| `STRIPE_WEBHOOK_SECRET` | Secret `whsec_…` affiché par la CLI Stripe si tu veux tester le webhook |
+| `STRIPE_PORTAL_CONFIGURATION` | Identifiant `bpc_…` de la configuration du portail Stripe qui autorise les changements de tarif |
 
-Laisse la CLI Stripe tourner pendant le paiement et adapte le port à celui de Symfony.
+Pour tester le webhook, laisse la CLI Stripe tourner pendant le paiement et adapte le port à celui de Symfony.
 
 ```bash
-stripe listen --events checkout.session.completed --forward-to http://localhost:8000/stripe/webhook
+stripe listen --events checkout.session.completed,customer.subscription.updated --forward-to http://localhost:8000/stripe/webhook
 ```
 
-Depuis un compte Free, choisis une offre sur **Abonnements**. Stripe Checkout s’ouvre pour le paiement. Le webhook vérifie la signature, le statut du paiement et le montant avant d’activer la formule. Tu peux ensuite recharger la page pour voir la formule active. Ce parcours couvre la première souscription. La logique Stripe est dans [StripeSubscription](src/Services/StripeSubscription.php).
+Depuis un compte Free, choisis une offre sur **Abonnements**. Le webhook vérifie la signature, le statut du paiement et le montant, puis enregistre la formule et l’identifiant de l’abonnement Stripe. La page de retour peut aussi confirmer le paiement auprès de Stripe pour le compte connecté.
+
+Pour changer entre Premium, Extra et Hard, active la modification des moyens de paiement et des abonnements dans la configuration du portail Stripe, puis autorise les trois tarifs mensuels. Le bouton **Passer à** ouvre une confirmation Stripe pour l’abonnement en cours. Le site synchronise la formule au retour du portail ou à la réception de `customer.subscription.updated`. Un ancien compte payant peut être rattaché à Stripe en rouvrant son lien de confirmation Checkout après la migration. La logique Stripe est dans [StripeSubscription](src/Services/StripeSubscription.php).
 
 ## Données de démonstration
 
@@ -80,6 +97,16 @@ Pour trouver un identifiant de connexion de test, liste quelques comptes. Le mot
 ```bash
 php bin/console dbal:run-sql 'SELECT id, username FROM user ORDER BY id LIMIT 5'
 ```
+
+## Administration et suppression de compte
+
+Donne le rôle administrateur à un compte existant depuis la console, puis connecte-toi avec ce compte pour ouvrir `/admin`.
+
+```bash
+php bin/console app:user:grant-admin mon_pseudo
+```
+
+La page liste les utilisateurs, leur formule, leurs likes reçus et leurs matchs. Un administrateur peut modifier ou supprimer un compte. Chaque membre peut aussi supprimer le sien depuis **Mon profil**. La facturation Stripe se gère séparément.
 
 ## Commandes utiles
 

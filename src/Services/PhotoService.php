@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Entity\Photo;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 
@@ -13,6 +14,7 @@ final class PhotoService
     private string $uploadDirectory = __DIR__ . '/../../public/uploads/profiles';
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -41,11 +43,25 @@ final class PhotoService
 
     public function deletePhoto(Photo $photo): void
     {
-        $filePath = __DIR__ . '/../../public/' . $photo->getPath();
-        if (file_exists($filePath)) {
-            unlink($filePath);
-        }
+        $path = $photo->getPath();
         $this->entityManager->remove($photo);
         $this->entityManager->flush();
+        $this->removeUnusedFile($path);
+    }
+
+    public function removeUnusedFile(?string $path): void
+    {
+        if ($path === null || !preg_match('~^(?:uploads/profiles/)?([a-zA-Z0-9._-]+)$~D', $path, $matches)) {
+            return;
+        }
+
+        $filename = $matches[1];
+        $references = $this->entityManager->getRepository(Photo::class)->count([
+            'path' => [$filename, 'uploads/profiles/'.$filename],
+        ]);
+        $file = $this->uploadDirectory.'/'.$filename;
+        if ($references === 0 && is_file($file) && !@unlink($file)) {
+            $this->logger->warning('Impossible de supprimer un fichier de profil.', ['file' => $filename]);
+        }
     }
 }

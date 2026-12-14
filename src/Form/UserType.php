@@ -2,10 +2,10 @@
 
 namespace App\Form;
 
+use App\Entity\Subscription;
 use App\Entity\User;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use App\Enum\AgeRange;
-use App\Enum\Gender;
-use App\Enum\GenderPreference;
 use App\Enum\Passion;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
@@ -35,25 +35,18 @@ class UserType extends AbstractType
                 'multiple' => true,
                 'expanded' => true,
                 'required' => false,
-                'by_reference' => false,
             ])
             ->add('password', PasswordType::class, [
                 'mapped' => false,
                 'required' => $options['state'] === 'create',
             ])
             ->add('gender', ChoiceType::class, [
-                'choices' => [
-                    'Homme' => Gender::Homme->value,
-                    'Femme' => Gender::Femme->value,
-                ],
+                'choices' => User::GENDER_CHOICES,
                 'label' => 'Mon genre',
                 'placeholder' => 'Choisir votre genre',
             ])
             ->add('preferences', ChoiceType::class, [
-                'choices' => [
-                    'Homme' => GenderPreference::Homme->value,
-                    'Femme' => GenderPreference::Femme->value,
-                ],
+                'choices' => User::GENDER_CHOICES,
                 'label' => 'Je souhaite rencontrer',
                 'multiple' => true,
                 'expanded' => true,
@@ -72,7 +65,15 @@ class UserType extends AbstractType
                 'required' => true,
             ]);
 
-        if ($options['state'] === 'create') {
+        if ($options['state'] === 'admin') {
+            $builder->add('subscription', EntityType::class, [
+                'class' => Subscription::class,
+                'choice_label' => 'plan',
+                'label' => 'Abonnement',
+            ]);
+        }
+
+        if ($options['state'] !== 'update') {
             $builder->add('birthdate', DateType::class);
         }
     }
@@ -83,6 +84,6 @@ class UserType extends AbstractType
             'data_class' => User::class,
             'state' => 'create',
         ]);
-        $resolver->setAllowedValues('state', ['create', 'update']);
+        $resolver->setAllowedValues('state', ['create', 'update', 'admin']);
     }
 }

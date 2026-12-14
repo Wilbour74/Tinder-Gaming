@@ -9,6 +9,7 @@ use App\Form\UserType;
 use App\Services\UserService;
 use App\Services\PhotoService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -94,6 +95,26 @@ final class UserController extends AbstractController
             'photos' => $user->getPhotos(),
             'state' => 'update',
         ]);
+    }
+
+    #[Route('/account/delete', name: 'app_user_delete', methods: ['POST'])]
+    public function deleteAccount(Request $request, Security $security): Response
+    {
+        $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
+        if (!$this->isCsrfTokenValid('delete-account', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+
+        $this->userService->deleteUser($user);
+        $security->logout(false);
+        $this->addFlash('account_deleted', 'Ton compte a été supprimé.');
+
+        return $this->redirectToRoute('login', status: Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/delete/photo/{id}', name: 'app_photo_delete', methods: ['POST'])]

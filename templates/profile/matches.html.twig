@@ -1,0 +1,44 @@
+{% extends 'base.html.twig' %}
+
+{% macro portrait(user) %}
+    {% set photo = user.photos|first %}
+    {% if photo %}
+        <img class="match-portrait" src="{{ asset(photo.path starts with 'uploads/' ? photo.path : 'uploads/profiles/' ~ photo.path) }}" alt="" loading="lazy">
+    {% else %}
+        <span class="match-portrait match-initial" aria-hidden="true">{{ user.username|slice(0, 1)|upper }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% block title %}Mes matchs | Tinder Gaming{% endblock %}
+
+{% block body %}
+    <header class="page-heading">
+        <h1>Mes matchs</h1>
+    </header>
+
+    <div class="row row-cols-1 row-cols-lg-2 g-3">
+        {% for match in matches %}
+            {% set other = match.userOne.id == viewer.id ? match.userTwo : match.userOne %}
+            <div class="col">
+                <article class="surface settings-panel match-pair" aria-label="Match avec {{ other.username }}">
+                    <div class="match-member">
+                        {{ _self.portrait(viewer) }}
+                        <span class="fw-semibold">{{ viewer.username }}</span>
+                    </div>
+                    <span class="brand-mark" aria-hidden="true">♥</span>
+                    <div class="match-member">
+                        {{ _self.portrait(other) }}
+                        <h2 class="h6 mb-0">{{ other.username }}</h2>
+                    </div>
+                </article>
+            </div>
+        {% else %}
+            <div class="col">
+                <div class="surface settings-panel">
+                    <p>Tu n’as pas encore de match.</p>
+                    <a class="btn btn-primary" href="{{ path('show_profiles') }}">Découvrir des profils</a>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% endblock %}

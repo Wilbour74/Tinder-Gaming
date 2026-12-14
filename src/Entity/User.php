@@ -6,6 +6,7 @@ use App\Repository\UserRepository;
 use App\Enum\AgeRange;
 use App\Enum\Passion;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -16,12 +17,17 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\UniqueConstraint(name: 'UNIQ_IDENTIFIER_USERNAME', fields: ['username'])]
+#[UniqueEntity(fields: ['username'], message: 'Ce nom d’utilisateur est déjà utilisé.')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    public const array GENDER_CHOICES = [
+        'Homme' => 'homme',
+        'Femme' => 'femme',
+    ];
+
     public function __construct(private UserPasswordHasherInterface $passwordHasher)
     {
         $this->photos = new ArrayCollection();
-        $this->userPassions = new ArrayCollection();
     }
 
     #[ORM\Id]
@@ -33,7 +39,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\JoinColumn(name: 'id_subscription', nullable: false)]
     private Subscription $subscription;
 
+    #[ORM\Column(length: 255, unique: true, nullable: true)]
+    private ?string $stripeSubscriptionId = null;
+
     #[ORM\Column(length: 180)]
+    #[Assert\NotBlank(message: 'Indique un nom d’utilisateur.')]
+    #[Assert\Length(max: 180)]
     private ?string $username = null;
 
     #[ORM\Column(type:"text", length: 500)]
@@ -56,9 +67,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private array $preferences = [];
 
-    /** @var Collection<int, UserPassion> */
-    #[ORM\OneToMany(targetEntity: UserPassion::class, mappedBy: 'user', cascade: ['persist'], orphanRemoval: true)]
-    private Collection $userPassions;
+    /** @var list<Passion> */
+    #[ORM\Column(type: 'json', enumType: Passion::class)]
+    private array $passions = [];
 
     #[ORM\Column(length: 5, enumType: AgeRange::class)]
     #[Assert\NotNull(message: 'Veuillez choisir une tranche d’âge.')]
@@ -96,6 +107,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setSubscription(Subscription $subscription): void
     {
         $this->subscription = $subscription;
+    }
+
+    public function getStripeSubscriptionId(): ?string
+    {
+        return $this->stripeSubscriptionId;
     }
 
     public function getUsername(): ?string
@@ -233,25 +249,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     /** @return list<Passion> */
     public function getPassions(): array
     {
-        return array_values($this->userPassions->map(static fn (UserPassion $link): Passion => $link->getPassion())->toArray());
+        return $this->passions;
     }
 
     /** @param list<Passion> $passions */
     public function setPassions(array $passions): void
     {
-        foreach ($this->userPassions as $link) {
-            if (!in_array($link->getPassion(), $passions, true)) {
-                $this->userPassions->removeElement($link);
-            }
-        }
-
-        $existing = $this->getPassions();
-        foreach ($passions as $passion) {
-            if (!in_array($passion, $existing, true)) {
-                $this->userPassions->add(new UserPassion($this, $passion));
-                $existing[] = $passion;
-            }
-        }
+        $this->passions = array_values(array_unique($passions, SORT_REGULAR));
     }
 
     public function getPreferences()
