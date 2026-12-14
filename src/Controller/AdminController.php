@@ -16,13 +16,22 @@ use Symfony\Component\Routing\Attribute\Route;
 final class AdminController extends AbstractController
 {
     #[Route('', name: 'admin_users', methods: ['GET'])]
-    public function users(UserRepository $users, UserMatchesRepository $matches): Response
+    public function users(Request $request, UserRepository $users, UserMatchesRepository $matches): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
 
+        $pageSize = 25;
+        $total = $users->count();
+        $pageCount = max(1, (int) ceil($total / $pageSize));
+        $page = min($pageCount, max(1, $request->query->getInt('page', 1)));
+        $accounts = $users->findBy([], ['id' => 'DESC'], $pageSize, ($page - 1) * $pageSize);
+
         return $this->render('admin/users.html.twig', [
-            'users' => $users->findBy([], ['id' => 'DESC']),
-            'statistics' => $matches->countInteractionsByUser(),
+            'users' => $accounts,
+            'statistics' => $matches->countInteractionsByUser(array_map(static fn (User $user): int => $user->getId(), $accounts)),
+            'total' => $total,
+            'page' => $page,
+            'pageCount' => $pageCount,
         ]);
     }
 
@@ -61,7 +70,7 @@ final class AdminController extends AbstractController
         }
 
         if ($admin->getId() === $user->getId()) {
-            throw $this->createAccessDeniedException('Pour supprimer ton compte, utilise Mon profil.');
+            throw $this->createAccessDeniedException('La suppression de ton propre compte nécessite un autre administrateur.');
         }
 
         $users->deleteUser($user);

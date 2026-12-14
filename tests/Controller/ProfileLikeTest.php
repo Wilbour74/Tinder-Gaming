@@ -312,7 +312,7 @@ final class ProfileLikeTest extends WebTestCase
 
         $application = new Application(self::$kernel);
         $grantAdmin = new CommandTester($application->find('app:user:grant-admin'));
-        $grantAdmin->execute(['username' => 'Admin']);
+        $grantAdmin->execute(['user-id' => (string) $admin->getId()]);
         $grantAdmin->assertCommandIsSuccessful();
         $client->loginUser($entityManager->find(User::class, $admin->getId()));
         $page = $client->request('GET', '/admin');
@@ -345,6 +345,50 @@ final class ProfileLikeTest extends WebTestCase
         self::assertSelectorTextContains('[role="status"]', 'Ton compte a été supprimé.');
         $client->request('GET', '/abonnements');
         self::assertResponseRedirects('http://localhost/login');
+    }
+
+    public function testAdminLoginAndUserPagination(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $container = self::getContainer();
+        $entityManager = $container->get(EntityManagerInterface::class);
+        $this->createSchema($entityManager);
+        $hasher = $container->get(UserPasswordHasherInterface::class);
+        $admin = $this->createUser($hasher, 'Admin');
+        $admin->setRoles(['ROLE_ADMIN'])->setPassword('mot-de-passe-admin');
+        $entityManager->persist($admin);
+
+        for ($index = 1; $index <= 25; ++$index) {
+            $entityManager->persist($this->createUser($hasher, 'Membre '.$index));
+        }
+        $entityManager->flush();
+
+        $client->request('GET', '/matches');
+        self::assertResponseRedirects('http://localhost/login');
+        $client->request('POST', '/login', ['_username' => 'Admin', '_password' => 'mot-de-passe-admin']);
+        self::assertResponseRedirects('/admin');
+        $page = $client->followRedirect();
+        self::assertSelectorTextContains('main header', '26 comptes');
+        self::assertCount(25, $page->filter('tbody tr'));
+        self::assertSelectorTextContains('tbody tr:first-child th', 'Membre 25');
+        self::assertSame(['Utilisateurs', 'Déconnexion'], $page->filter('.site-nav .nav-link')->each(static fn ($link): string => $link->text()));
+
+        $page = $client->clickLink('Suivante');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('nav[aria-label="Pagination des utilisateurs"]', 'Page 2 sur 2');
+        self::assertCount(1, $page->filter('tbody tr'));
+        self::assertSelectorTextContains('tbody th', 'Admin');
+        self::assertSelectorNotExists('a[rel="next"]');
+
+        $client->request('GET', '/');
+        self::assertResponseRedirects('/admin');
+        foreach (['/matches', '/abonnements', '/register', '/user/edit/'.$admin->getId()] as $memberPage) {
+            $client->request('GET', $memberPage);
+            self::assertResponseStatusCodeSame(403);
+        }
+        $client->request('POST', '/account/delete');
+        self::assertResponseStatusCodeSame(403);
     }
 
     public function testDiscoveryPrioritizesSharedPassions(): void

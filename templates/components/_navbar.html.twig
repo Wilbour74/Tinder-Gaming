@@ -1,7 +1,8 @@
 {% set activeRoute = app.request.attributes.get('_route') %}
+{% set admin = is_granted('ROLE_ADMIN') %}
 <nav class="navbar navbar-expand-md site-nav" aria-label="Navigation principale">
     <div class="site-shell nav-shell">
-        <a class="navbar-brand site-brand" href="{{ path('show_profiles') }}">
+        <a class="navbar-brand site-brand" href="{{ path(admin ? 'admin_users' : 'show_profiles') }}">
             <span class="brand-mark" aria-hidden="true">♥</span> Tinder Gaming
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation" aria-expanded="false" aria-label="Afficher le menu">
@@ -10,20 +11,23 @@
         <div class="collapse navbar-collapse" id="mainNavigation">
             <ul class="navbar-nav align-items-sm-center ms-auto gap-sm-2 nav-links">
                 {% if is_granted('IS_AUTHENTICATED_FULLY') %}
-                    <li class="nav-item">
-                        <a class="nav-link{{ activeRoute == 'show_profiles' ? ' active' }}" href="{{ path('show_profiles') }}"{% if activeRoute == 'show_profiles' %} aria-current="page"{% endif %}>Découvrir</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link{{ activeRoute == 'profile_matches' ? ' active' }}" href="{{ path('profile_matches') }}"{% if activeRoute == 'profile_matches' %} aria-current="page"{% endif %}>Mes matchs</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link{{ activeRoute == 'app_user_edit' ? ' active' }}" href="{{ path('app_user_edit', {id: app.user.id}) }}"{% if activeRoute == 'app_user_edit' %} aria-current="page"{% endif %}>Mon profil</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link{{ activeRoute == 'subscription_plans' ? ' active' }}" href="{{ path('subscription_plans') }}"{% if activeRoute == 'subscription_plans' %} aria-current="page"{% endif %}>Abonnements</a>
-                    </li>
-                    {% if is_granted('ROLE_ADMIN') %}
-                        <li class="nav-item"><a class="nav-link{{ activeRoute starts with 'admin_' ? ' active' }}" href="{{ path('admin_users') }}">Admin</a></li>
+                    {% if admin %}
+                        <li class="nav-item">
+                            <a class="nav-link{{ activeRoute starts with 'admin_' ? ' active' }}" href="{{ path('admin_users') }}"{% if activeRoute == 'admin_users' %} aria-current="page"{% endif %}>Utilisateurs</a>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link{{ activeRoute == 'show_profiles' ? ' active' }}" href="{{ path('show_profiles') }}"{% if activeRoute == 'show_profiles' %} aria-current="page"{% endif %}>Découvrir</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{{ activeRoute == 'profile_matches' ? ' active' }}" href="{{ path('profile_matches') }}"{% if activeRoute == 'profile_matches' %} aria-current="page"{% endif %}>Mes matchs</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{{ activeRoute == 'app_user_edit' ? ' active' }}" href="{{ path('app_user_edit', {id: app.user.id}) }}"{% if activeRoute == 'app_user_edit' %} aria-current="page"{% endif %}>Mon profil</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link{{ activeRoute == 'subscription_plans' ? ' active' }}" href="{{ path('subscription_plans') }}"{% if activeRoute == 'subscription_plans' %} aria-current="page"{% endif %}>Abonnements</a>
+                        </li>
                     {% endif %}
                     <li class="nav-item"><a class="nav-link" href="{{ path('logout') }}">Déconnexion</a></li>
                 {% else %}
