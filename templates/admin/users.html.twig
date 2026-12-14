@@ -5,7 +5,7 @@
 {% block body %}
     <header class="page-heading">
         <h1>Utilisateurs</h1>
-        <p>{{ users|length }} comptes</p>
+        <p>{{ total }} comptes</p>
     </header>
 
     {% for message in app.flashes('admin_success') %}
@@ -55,4 +55,16 @@
             </table>
         </div>
     </div>
+
+    {% if pageCount > 1 %}
+        <nav class="d-flex flex-wrap gap-3 justify-content-center align-items-center mt-4" aria-label="Pagination des utilisateurs">
+            {% if page > 1 %}
+                <a class="btn btn-outline-secondary" href="{{ path('admin_users', {page: page - 1}) }}" rel="prev">Précédente</a>
+            {% endif %}
+            <span>Page {{ page }} sur {{ pageCount }}</span>
+            {% if page < pageCount %}
+                <a class="btn btn-outline-secondary" href="{{ path('admin_users', {page: page + 1}) }}" rel="next">Suivante</a>
+            {% endif %}
+        </nav>
+    {% endif %}
 {% endblock %}

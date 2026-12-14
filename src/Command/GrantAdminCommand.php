@@ -18,9 +18,9 @@ final class GrantAdminCommand
     ) {
     }
 
-    public function __invoke(SymfonyStyle $io, #[Argument(description: 'Nom d’utilisateur.')] string $username): int
+    public function __invoke(SymfonyStyle $io, #[Argument(description: 'Id utilisateur.')] string $userId): int
     {
-        $user = $this->users->findOneBy(['username' => $username]);
+        $user = $this->users->findOneBy(['id' => $userId]);
         if ($user === null) {
             $io->error('Ce compte est introuvable.');
 
@@ -29,7 +29,7 @@ final class GrantAdminCommand
 
         $user->setRoles(array_unique([...$user->getRoles(), 'ROLE_ADMIN']));
         $this->entityManager->flush();
-        $io->success(sprintf('%s a maintenant accès à /admin.', $username));
+        $io->success(sprintf('%s a maintenant accès à /admin.', $user->getUsername()));
 
         return Command::SUCCESS;
     }

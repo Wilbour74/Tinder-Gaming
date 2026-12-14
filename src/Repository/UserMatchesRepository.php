@@ -33,15 +33,25 @@ class UserMatchesRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    /** @return array<int, array{likes: int, matches: int}> */
-    public function countInteractionsByUser(): array
+    /**
+     * @param list<int> $userIds
+     *
+     * @return array<int, array{likes: int, matches: int}>
+     */
+    public function countInteractionsByUser(array $userIds): array
     {
+        if ($userIds === []) {
+            return [];
+        }
+
         $statistics = [];
         foreach (['userOne' => 'userTwoLiked', 'userTwo' => 'userOneLiked'] as $side => $receivedLike) {
             $rows = $this->createQueryBuilder('m')
                 ->select("IDENTITY(m.$side) AS userId")
                 ->addSelect("SUM(CASE WHEN m.$receivedLike = true THEN 1 ELSE 0 END) AS likes")
                 ->addSelect('SUM(CASE WHEN m.status = true THEN 1 ELSE 0 END) AS matches')
+                ->where("IDENTITY(m.$side) IN (:userIds)")
+                ->setParameter('userIds', $userIds)
                 ->groupBy("m.$side")
                 ->getQuery()
                 ->getArrayResult();
