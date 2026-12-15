@@ -1,6 +1,6 @@
-# Tinder Gaming
+# My Tinder
 
-Tinder Gaming est une application de rencontre développée avec Symfony 8.1, Twig, Doctrine ORM et MySQL. Elle permet de consulter des profils, d’envoyer des likes et d’obtenir un match lorsque deux personnes se likent.
+My Tinder est une application de rencontre développée avec Symfony 8.1, Twig, Doctrine ORM et MySQL. Elle permet de consulter des profils, d’envoyer des likes et d’obtenir un match lorsque deux personnes se likent.
 
 Pour suivre les parcours et comprendre le rôle de chaque service, consulte le [workflow de l’application](WORKFLOW.md).
 
@@ -12,7 +12,7 @@ Il faut PHP 8.4 ou supérieur avec `pdo_mysql`, Composer et un serveur MySQL. La
 2. Crée un fichier `.env.local` et définis `DATABASE_URL` avec tes identifiants MySQL locaux. Par exemple, pour un serveur MySQL 8.0 sur le port 3306 :
 
    ```dotenv
-   DATABASE_URL="mysql://app:app@127.0.0.1:3306/tinder_gaming?serverVersion=8.0.32&charset=utf8mb4"
+   DATABASE_URL="mysql://app:app@127.0.0.1:3306/my_tinder?serverVersion=8.0.32&charset=utf8mb4"
    ```
 
 3. Crée la base, applique les migrations et lance Symfony.
