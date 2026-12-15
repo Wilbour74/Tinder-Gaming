@@ -66,4 +66,34 @@ class UserMatchesRepository extends ServiceEntityRepository
 
         return $statistics;
     }
+
+    /** @return array<int, true> */
+    public function findIncomingLikeIds(User $user): array
+    {
+        $likedAsUserOne = $this->createQueryBuilder('match')
+            ->select('IDENTITY(match.userTwo) AS likedId')
+            ->where('match.userOne = :user')
+            ->andWhere('match.userTwoLiked = true')
+            ->setParameter('user', $user)
+            ->getQuery()
+            ->getSingleColumnResult();
+        $likedAsUserTwo = $this->createQueryBuilder('match')
+            ->select('IDENTITY(match.userOne) AS likedId')
+            ->where('match.userTwo = :user')
+            ->andWhere('match.userOneLiked = true')
+            ->setParameter('user', $user)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_fill_keys(
+            array_map('intval', [...$likedAsUserOne, ...$likedAsUserTwo]),
+            true,
+        );
+    }
+
+    public function findMatchBetween(User $userOne, User $userTwo): ?UserMatches
+    {
+        return $this->findOneBy(['userOne' => $userOne, 'userTwo' => $userTwo])
+            ?? $this->findOneBy(['userOne' => $userTwo, 'userTwo' => $userOne]);
+    }
 }
