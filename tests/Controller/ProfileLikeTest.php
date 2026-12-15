@@ -391,6 +391,38 @@ final class ProfileLikeTest extends WebTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
+    public function testDiscoveryFiltersProfilesAndPrioritizesIncomingLikesOnEqualScores(): void
+    {
+        $client = self::createClient();
+        $container = self::getContainer();
+        $entityManager = $container->get(EntityManagerInterface::class);
+        $this->createSchema($entityManager);
+        $hasher = $container->get(UserPasswordHasherInterface::class);
+
+        $viewer = $this->createUser($hasher, 'Camille');
+        $viewer->setPassions([Passion::Sport]);
+        $incoming = $this->createUser($hasher, 'Alex');
+        $other = $this->createUser($hasher, 'Sam');
+        $excluded = $this->createUser($hasher, 'Lou');
+        $excluded->setGender('homme');
+        $excluded->setPassions([Passion::Sport]);
+        $seen = $this->createUser($hasher, 'Charlie');
+        $seen->setPassions([Passion::Sport]);
+        foreach ([$viewer, $incoming, $other, $excluded, $seen] as $user) {
+            $entityManager->persist($user);
+        }
+        $entityManager->flush();
+
+        $profiles = $container->get(ProfileService::class);
+        $profiles->likeUser($viewer, $seen);
+        $profiles->likeUser($incoming, $viewer);
+        $client->loginUser($viewer);
+        $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#profile-name', 'Alex');
+    }
+
     public function testDiscoveryPrioritizesSharedPassions(): void
     {
         $client = self::createClient();
